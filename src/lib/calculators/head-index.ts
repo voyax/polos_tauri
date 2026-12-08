@@ -3,55 +3,44 @@
 import type { HeadIndices } from "@/types";
 
 export interface HeadMeasurement {
-  length: number;    // 头长 (mm)
-  width: number;     // 头宽 (mm)
-  diagonalA: number; // 斜径 A (mm)
-  diagonalB: number; // 斜径 B (mm)
+  length: number;    // 最大前后径 L (mm)
+  width: number;     // 最大横径 W (mm)
+  diagonalA: number; // 左眉右枕径 D1 (mm)
+  diagonalB: number; // 右眉左枕径 D2 (mm)
 }
 
 /**
- * 计算头型指标
- * @param measurement 原始测量数据
- * @returns 计算后的指标 (CR, Diff, CVAI)
+ * 计算头型指标（保存完整精度，显示/分级时再取舍）
+ *   CR(%)   = W / L × 100
+ *   CVAI(%) = |D1 − D2| / max(D1, D2) × 100
  */
 export function calculateHeadIndices(measurement: HeadMeasurement): HeadIndices {
   const { length, width, diagonalA, diagonalB } = measurement;
-  
-  // CR (头颅指数) = 头宽 / 头长
-  const cr = width / length;
-  
-  // Diff (斜径差) = |斜径A - 斜径B|
-  const diff = Math.abs(diagonalA - diagonalB);
-  
-  // CVAI = (max - min) / max × 100
+
+  const cr = (width / length) * 100;
   const maxDiagonal = Math.max(diagonalA, diagonalB);
-  const minDiagonal = Math.min(diagonalA, diagonalB);
-  const cvai = ((maxDiagonal - minDiagonal) / maxDiagonal) * 100;
-  
-  return {
-    cr: Math.round(cr * 1000) / 1000,      // 保留3位小数
-    diff: Math.round(diff * 10) / 10,       // 保留1位小数
-    cvai: Math.round(cvai * 100) / 100,     // 保留2位小数
-  };
+  const cvai = (Math.abs(diagonalA - diagonalB) / maxDiagonal) * 100;
+
+  return { cr, cvai };
 }
 
 /**
- * 格式化 CR 显示
+ * 格式化 CR 显示（指数百分比，1 位小数，如 "81.8"）
  */
 export function formatCR(cr: number): string {
-  return cr.toFixed(3);
+  return cr.toFixed(1);
 }
 
 /**
- * 格式化 CVAI 显示
+ * 格式化 CVAI 显示（1 位小数，如 "4.5"）
  */
 export function formatCVAI(cvai: number): string {
-  return `${cvai.toFixed(2)}%`;
+  return cvai.toFixed(1);
 }
 
 /**
- * 格式化 Diff 显示
+ * 格式化 mm 测量值（1 位小数）
  */
-export function formatDiff(diff: number): string {
-  return `${diff.toFixed(1)}mm`;
+export function formatMM(value: number): string {
+  return value.toFixed(1);
 }
