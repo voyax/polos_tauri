@@ -1,10 +1,26 @@
 export { cn } from "./cn";
 
 /**
+ * 解析数据库中的日期字符串
+ *  - "yyyy-MM-dd" 按本地日期解析（避免 new Date() 按 UTC 解析导致跨日）
+ *  - SQLite CURRENT_TIMESTAMP "yyyy-MM-dd HH:mm:ss" 为 UTC 时间
+ */
+export function parseDbDate(value: string): Date {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const [y, m, d] = value.split("-").map(Number);
+    return new Date(y, m - 1, d);
+  }
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/.test(value)) {
+    return new Date(value.replace(" ", "T") + "Z");
+  }
+  return new Date(value);
+}
+
+/**
  * 格式化日期
  */
 export function formatDate(date: string | Date, format: "date" | "datetime" | "time" = "date"): string {
-  const d = typeof date === "string" ? new Date(date) : date;
+  const d = typeof date === "string" ? parseDbDate(date) : date;
   
   switch (format) {
     case "datetime":
@@ -27,24 +43,6 @@ export function formatDate(date: string | Date, format: "date" | "datetime" | "t
         day: "2-digit" 
       });
   }
-}
-
-/**
- * 矫正天龄转月龄显示
- */
-export function correctedDaysToMonths(days: number): string {
-  if (days < 0) {
-    return `${Math.abs(days)}天 (待产)`;
-  }
-  
-  const months = Math.floor(days / 30);
-  const remainingDays = days % 30;
-  
-  if (months === 0) {
-    return `${remainingDays}天`;
-  }
-  
-  return `${months}月${remainingDays}天`;
 }
 
 /**

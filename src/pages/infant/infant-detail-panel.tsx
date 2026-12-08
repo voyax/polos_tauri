@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { 
   Edit, 
   Trash2, 
@@ -10,15 +9,27 @@ import {
   Ruler,
   TrendingUp,
   FileText,
-  X,
+  IdCard,
+  Users,
+  BedDouble,
+  Baby,
 } from "lucide-react";
 import { Button, Card, CardContent, CardHeader } from "@/components/ui";
 import { useInfant, useMeasurementsByInfant, useDeleteInfant, useDeleteMeasurement } from "@/hooks";
 import { GradeBadge } from "@/components/common";
 import { TrendCharts } from "@/components/charts";
 import { MeasurementReport } from "@/components/report";
-import { gradeAll, formatGestationalAge, formatCorrectedAge } from "@/lib/calculators";
-import { formatDate, calculateAge } from "@/lib/utils";
+import {
+  gradeAll,
+  formatGestationalAge,
+  formatAgeDays,
+  formatCR,
+  formatCVAI,
+  calculateActualAgeDays,
+  calculateCorrectedAgeDays,
+  shouldUseCorrectedAge,
+} from "@/lib/calculators";
+import { formatDate } from "@/lib/utils";
 import { NewMeasurementDialog } from "../measurement/new-measurement-dialog";
 import { EditMeasurementDialog } from "../measurement/edit-measurement-dialog";
 import type { Measurement, Infant } from "@/types";
@@ -26,10 +37,11 @@ import type { Measurement, Infant } from "@/types";
 interface Props {
   infantId: number;
   onEdit?: () => void;
+  /** 删除成功后回调（父组件清除选中状态） */
+  onDeleted?: () => void;
 }
 
-export function InfantDetailPanel({ infantId, onEdit }: Props) {
-  const navigate = useNavigate();
+export function InfantDetailPanel({ infantId, onEdit, onDeleted }: Props) {
   const { data: infant, isLoading } = useInfant(infantId);
   const { data: measurements = [] } = useMeasurementsByInfant(infantId);
   const deleteMutation = useDeleteInfant();
@@ -55,13 +67,15 @@ export function InfantDetailPanel({ infantId, onEdit }: Props) {
     );
   }
 
-  const age = calculateAge(infant.birthDate);
-  const isPremature = infant.gestationalDays < 259; // 37周
+  const today = new Date();
+  const actualAgeDays = calculateActualAgeDays(infant.birthDate, today);
+  const showCorrected = shouldUseCorrectedAge(infant.birthDate, infant.gestationalDays, today);
+  const correctedAgeDays = calculateCorrectedAgeDays(infant.birthDate, infant.gestationalDays, today);
 
   const handleDelete = async () => {
     if (confirm(`确定要删除「${infant.name}」的档案吗？\n\n此操作将同时删除该宝宝的所有测量记录，且不可恢复。`)) {
       await deleteMutation.mutateAsync(infantId);
-      navigate("/infant");
+      onDeleted?.();
     }
   };
 
@@ -98,11 +112,11 @@ export function InfantDetailPanel({ infantId, onEdit }: Props) {
                 {/* 年龄徽章 */}
                 <div className="flex gap-2">
                   <span className="text-sm px-2 py-0.5 rounded bg-slate-100 text-slate-600">
-                    月龄 {age.months}月{age.days}天
+                    月龄 {formatAgeDays(actualAgeDays)}
                   </span>
-                  {isPremature && (
+                  {showCorrected && (
                     <span className="text-sm px-2 py-0.5 rounded bg-indigo-50 text-indigo-600">
-                      矫正 {formatCorrectedAge(calculateCorrectedAgeDays(infant))}
+                      矫正 {formatAgeDays(correctedAgeDays)}
                     </span>
                   )}
                 </div>
@@ -148,6 +162,26 @@ export function InfantDetailPanel({ infantId, onEdit }: Props) {
               icon={<Calendar className="w-4 h-4" />}
               label="建档时间"
               value={formatDate(infant.createdAt)}
+            />
+            <InfoItem
+              icon={<IdCard className="w-4 h-4" />}
+              label="ID / 病历号"
+              value={infant.idNumber || "—"}
+            />
+            <InfoItem
+              icon={<Users className="w-4 h-4" />}
+              label="民族"
+              value={infant.ethnicity || "—"}
+            />
+            <InfoItem
+              icon={<BedDouble className="w-4 h-4" />}
+              label="较多睡姿 / 保温箱"
+              value={`${infant.sleepPosition || "—"} / ${infant.incubator || "—"}`}
+            />
+            <InfoItem
+              icon={<Baby className="w-4 h-4" />}
+              label="产式"
+              value={infant.deliveryMode || "—"}
             />
           </div>
         </CardContent>
@@ -200,7 +234,7 @@ export function InfantDetailPanel({ infantId, onEdit }: Props) {
               onReport={(id) => setReportMeasurementId(id)}
             />
           ) : (
-            <TrendCharts measurements={measurements} gender={infant?.gender === 'male' ? '男' : '女'} />
+            <TrendCharts measurements={measurements} gender={infant.gender} />
           )}
         </CardContent>
       </Card>
@@ -227,29 +261,13 @@ export function InfantDetailPanel({ infantId, onEdit }: Props) {
 
       {/* 报告弹窗 */}
       {infant && reportMeasurementId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
-          {/* 遮罩 */}
-          <div 
-            className="absolute inset-0 bg-black/50"
-            onClick={() => setReportMeasurementId(null)}
-          />
-          {/* 弹窗内容 */}
-          <div className="relative bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-auto m-4">
-            <button
-              className="absolute right-4 top-4 text-slate-400 hover:text-slate-600 z-10"
-              onClick={() => setReportMeasurementId(null)}
-            >
-              <X className="w-5 h-5" />
-            </button>
-            <div className="p-6">
-              <MeasurementReport 
-                infant={infant} 
-                measurements={measurements}
-                currentMeasurement={measurements.find(m => m.id === reportMeasurementId)}
-              />
-            </div>
-          </div>
-        </div>
+        <MeasurementReport
+          infant={infant}
+          measurements={measurements}
+          measurementId={reportMeasurementId}
+          onClose={() => setReportMeasurementId(null)}
+          onEdit={() => setEditMeasurementId(reportMeasurementId)}
+        />
       )}
     </div>
   );
@@ -315,7 +333,7 @@ function MeasurementList({
 // 测量记录卡片
 function MeasurementCard({ 
   measurement, 
-  infant: _infant, // 保留用于未来功能
+  infant,
   onEdit,
   onReport,
 }: { 
@@ -325,7 +343,7 @@ function MeasurementCard({
   onReport: () => void;
 }) {
   const m = measurement;
-  const grades = gradeAll({ cr: m.cr, diff: m.diff, cvai: m.cvai });
+  const grades = gradeAll(m);
   const deleteMutation = useDeleteMeasurement();
 
   const handleDelete = async () => {
@@ -340,7 +358,7 @@ function MeasurementCard({
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2 text-sm text-slate-600">
           <Calendar className="w-4 h-4" />
-          {formatDate(m.measureDate, "datetime")}
+          {formatDate(m.measureDate)}
         </div>
         <div className="flex gap-2">
           <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={onReport}>
@@ -369,27 +387,20 @@ function MeasurementCard({
       </div>
 
       {/* 指标数据 */}
-      <div className="grid grid-cols-5 gap-4">
+      <div className="grid grid-cols-4 gap-4">
         <div>
-          <p className="text-xs text-slate-500 mb-1">CR (头颅指数)</p>
-          <GradeBadge 
-            grade={grades.cr} 
-            value={`${(m.cr * 100).toFixed(1)}%`} 
-          />
+          <p className="text-xs text-slate-500 mb-1">颅骨指数 CR(%)</p>
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-medium text-slate-700 tabular-nums">{formatCR(m.cr)}</span>
+            <GradeBadge grade={grades.cr} />
+          </div>
         </div>
         <div>
-          <p className="text-xs text-slate-500 mb-1">CVAI (%)</p>
-          <GradeBadge 
-            grade={grades.cvai} 
-            value={`${m.cvai.toFixed(1)}%`} 
-          />
-        </div>
-        <div>
-          <p className="text-xs text-slate-500 mb-1">Diff (mm)</p>
-          <GradeBadge 
-            grade={grades.diff} 
-            value={`${m.diff.toFixed(1)}mm`} 
-          />
+          <p className="text-xs text-slate-500 mb-1">斜头指数 CVAI(%)</p>
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-medium text-slate-700 tabular-nums">{formatCVAI(m.cvai)}</span>
+            <GradeBadge grade={grades.cvai} />
+          </div>
         </div>
         <div>
           <p className="text-xs text-slate-500 mb-1">头围 (cm)</p>
@@ -398,9 +409,11 @@ function MeasurementCard({
           </span>
         </div>
         <div>
-          <p className="text-xs text-slate-500 mb-1">矫正月龄</p>
+          <p className="text-xs text-slate-500 mb-1">
+            {shouldUseCorrectedAge(infant.birthDate, infant.gestationalDays, m.measureDate) ? "矫正月龄" : "月龄"}
+          </p>
           <span className="text-sm font-medium text-slate-700">
-            {formatCorrectedAge(m.correctedAgeDays)}
+            {formatAgeDays(m.correctedAgeDays)}
           </span>
         </div>
       </div>
@@ -408,12 +421,3 @@ function MeasurementCard({
   );
 }
 
-// 计算矫正天龄的辅助函数
-function calculateCorrectedAgeDays(infant: { birthDate: string; gestationalDays: number }): number {
-  const fullTermDays = 280;
-  const pretermDays = Math.max(0, fullTermDays - infant.gestationalDays);
-  const now = new Date();
-  const birth = new Date(infant.birthDate);
-  const actualDays = Math.floor((now.getTime() - birth.getTime()) / (1000 * 60 * 60 * 24));
-  return Math.max(0, actualDays - pretermDays);
-}

@@ -16,8 +16,8 @@ import { useNavigate } from "react-router-dom";
 import { Button, Card, CardContent, CardHeader, CardTitle, Input } from "@/components/ui";
 import { useDashboardStats, useTodayMeasurements, useSearchInfants } from "@/hooks";
 import { GradeBadge } from "@/components/common";
-import { gradeAll } from "@/lib/calculators";
-import { correctedDaysToMonths, formatPhone } from "@/lib/utils";
+import { gradeAll, formatAgeDays, formatCR, formatCVAI } from "@/lib/calculators";
+import { formatPhone, formatDate } from "@/lib/utils";
 import type { InfantSearchResult, MeasurementWithInfant } from "@/types";
 
 interface StatCardProps {
@@ -165,53 +165,45 @@ function TodayRecordsTable() {
     <div className="flex flex-col h-full">
       {/* 表头 */}
       {/* 表头 */}
-      <div className="grid grid-cols-[1.5fr_1.5fr_1.5fr_1fr_2fr_2fr_2fr] gap-4 px-4 py-2 bg-slate-50 text-sm font-medium text-slate-500 border-b">
-        <div>时间</div>
+      <div className="grid grid-cols-[1.2fr_1.5fr_1.5fr_1fr_2.2fr_2.2fr] gap-4 px-4 py-2 bg-slate-50 text-sm font-medium text-slate-500 border-b">
+        <div>录入时间</div>
         <div>姓名</div>
-        <div>矫正月龄</div>
+        <div>月龄</div>
         <div>头围</div>
-        <div>CR</div>
-        <div>CVAI</div>
-        <div>Diff</div>
+        <div>CR(%)</div>
+        <div>CVAI(%)</div>
       </div>
 
       {/* 数据行 */}
       <div className="flex-1 overflow-y-auto">
         {data.data.map((record) => {
-          const grades = gradeAll({ cr: record.cr, diff: record.diff, cvai: record.cvai });
+          const grades = gradeAll(record);
           return (
             <button
               key={record.id}
-              className="w-full grid grid-cols-[1.5fr_1.5fr_1.5fr_1fr_2fr_2fr_2fr] gap-4 px-4 py-3 hover:bg-slate-50 transition-colors text-left border-b border-slate-100 items-center"
+              className="w-full grid grid-cols-[1.2fr_1.5fr_1.5fr_1fr_2.2fr_2.2fr] gap-4 px-4 py-3 hover:bg-slate-50 transition-colors text-left border-b border-slate-100 items-center"
               onClick={() => handleRowClick(record)}
             >
               <div className="flex items-center gap-2 text-sm text-slate-600">
                 <Clock className="w-3.5 h-3.5 text-slate-400" />
-                {new Date(record.measureDate).toLocaleTimeString("zh-CN", { 
-                  hour: "2-digit", 
-                  minute: "2-digit" 
-                })}
+                {formatDate(record.createdAt, "time")}
               </div>
               <div className="font-medium text-slate-900 truncate">
                 {record.infantName}
               </div>
               <div className="text-sm text-slate-600 truncate">
-                {correctedDaysToMonths(record.correctedAgeDays)}
+                {formatAgeDays(record.correctedAgeDays)}
               </div>
               <div className="text-sm text-slate-600 font-medium tabular-nums">
                 {record.headCircumference.toFixed(1)}cm
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-sm font-medium text-slate-900 tabular-nums">{(record.cr * 100).toFixed(1)}%</span>
+                <span className="text-sm font-medium text-slate-900 tabular-nums">{formatCR(record.cr)}</span>
                 <GradeBadge grade={grades.cr} className="scale-90 origin-left" />
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-sm font-medium text-slate-900 tabular-nums">{record.cvai.toFixed(1)}%</span>
+                <span className="text-sm font-medium text-slate-900 tabular-nums">{formatCVAI(record.cvai)}</span>
                 <GradeBadge grade={grades.cvai} className="scale-90 origin-left" />
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-medium text-slate-900 tabular-nums">{record.diff.toFixed(1)}mm</span>
-                <GradeBadge grade={grades.diff} className="scale-90 origin-left" />
               </div>
             </button>
           );

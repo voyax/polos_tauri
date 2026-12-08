@@ -10,7 +10,7 @@ import { Button, Input } from "@/components/ui";
 import { useSearchInfants } from "@/hooks";
 import { InfantFormDialog } from "./infant-form-dialog";
 import { InfantDetailPanel } from "./infant-detail-panel";
-import { calculateAge } from "@/lib/utils";
+import { calculateActualAgeDays, formatAgeDays } from "@/lib/calculators";
 import type { InfantSearchResult } from "@/types";
 
 export function InfantListPage() {
@@ -50,6 +50,12 @@ export function InfantListPage() {
   const handleCreate = useCallback(() => {
     setShowCreateDialog(true);
   }, []);
+
+  const handleDeleted = useCallback(() => {
+    setSelectedId(null);
+    setEditId(null);
+    navigate("/infant", { replace: true });
+  }, [navigate]);
 
   const handleCreated = useCallback((newId: number) => {
     setShowCreateDialog(false);
@@ -112,8 +118,10 @@ export function InfantListPage() {
       <div className="flex-1 overflow-y-auto bg-slate-50">
         {selectedId ? (
           <InfantDetailPanel 
+            key={selectedId}
             infantId={selectedId} 
             onEdit={() => setEditId(selectedId)}
+            onDeleted={handleDeleted}
           />
         ) : (
           <div className="flex flex-col items-center justify-center h-full text-slate-400">
@@ -156,7 +164,7 @@ function InfantListItem({
   isSelected: boolean;
   onClick: () => void;
 }) {
-  const age = calculateAge(infant.birthDate);
+  const ageLabel = formatAgeDays(calculateActualAgeDays(infant.birthDate, new Date()));
   
   return (
     <button
@@ -194,7 +202,7 @@ function InfantListItem({
           </span>
         </div>
         <p className="text-xs text-slate-500 mt-0.5">
-          {age.months}月{age.days}天 · {infant.measurementCount}次测量
+          {ageLabel} · {infant.measurementCount}次测量
         </p>
       </div>
 
