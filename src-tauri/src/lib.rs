@@ -61,6 +61,50 @@ fn get_migrations() -> Vec<Migration> {
             "#,
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 2,
+            description: "report_standard_2022",
+            sql: r#"
+                -- 婴儿档案新增字段（均为可选）
+                ALTER TABLE infants ADD COLUMN id_number TEXT;
+                ALTER TABLE infants ADD COLUMN ethnicity TEXT;
+                ALTER TABLE infants ADD COLUMN sleep_position TEXT;
+                ALTER TABLE infants ADD COLUMN incubator TEXT;
+                ALTER TABLE infants ADD COLUMN delivery_mode TEXT;
+
+                -- 测量记录新增报告字段
+                -- suggestions: JSON，如 {"items":["tummy_time","recheck"],"recheckMonths":1,"otherText":""}
+                ALTER TABLE measurements ADD COLUMN suggestions TEXT;
+                ALTER TABLE measurements ADD COLUMN other_head_shape TEXT;
+                ALTER TABLE measurements ADD COLUMN examiner TEXT;
+
+                -- 医院配置：报告标题、最近一次检测人员
+                ALTER TABLE hospital_config ADD COLUMN report_title TEXT NOT NULL DEFAULT '小儿头型测量报告';
+                ALTER TABLE hospital_config ADD COLUMN last_examiner TEXT;
+
+                -- CR 改为指数百分比 (W / L × 100)，CVAI 按原始测量值重新计算（存储完整精度，显示时再取舍）
+                UPDATE measurements
+                SET cr = width * 100.0 / length,
+                    cvai = ABS(diagonal_a - diagonal_b) * 100.0 / MAX(diagonal_a, diagonal_b)
+                WHERE length > 0 AND MAX(diagonal_a, diagonal_b) > 0;
+
+                -- 矫正天龄：仅孕周 < 37 周 (259 天) 且实际年龄 < 24 月 (730.5 天) 时矫正，否则为实际天龄
+                UPDATE measurements
+                SET corrected_age_days = (
+                    SELECT CASE
+                        WHEN i.gestational_days < 259
+                             AND (julianday(measurements.measure_date) - julianday(i.birth_date)) < 730.5
+                        THEN MAX(0, CAST(julianday(measurements.measure_date) - julianday(i.birth_date) AS INTEGER)
+                                    - (280 - i.gestational_days))
+                        ELSE MAX(0, CAST(julianday(measurements.measure_date) - julianday(i.birth_date) AS INTEGER))
+                    END
+                    FROM infants i
+                    WHERE i.id = measurements.infant_id
+                )
+                WHERE EXISTS (SELECT 1 FROM infants i WHERE i.id = measurements.infant_id);
+            "#,
+            kind: MigrationKind::Up,
+        },
     ]
 }
 
