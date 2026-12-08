@@ -8,7 +8,18 @@ import {
   ResponsiveContainer,
   ReferenceArea,
 } from "recharts";
-import { formatCorrectedAge } from "@/lib/calculators";
+import {
+  formatCorrectedAge,
+  CR_SEVERE_DOLICHO_MAX,
+  CR_MODERATE_DOLICHO_MAX,
+  CR_NORMAL_MIN,
+  CR_NORMAL_MAX,
+  CR_MILD_BRACHY_MAX,
+  CR_MODERATE_BRACHY_MAX,
+  CVAI_NORMAL_MAX,
+  CVAI_MILD_MAX,
+  CVAI_MODERATE_MAX,
+} from "@/lib/calculators";
 import type { Measurement } from "@/types";
 
 // ----- Gauge Chart Components -----
@@ -138,17 +149,26 @@ interface ZoneChartProps {
   data: Measurement[];
 }
 
-export function CranialScatterChart({ data }: ZoneChartProps) {
-  const scatterData = data.map((m, index) => ({
-    x: Number(m.cr.toFixed(3)),
-    y: Number(m.cvai.toFixed(2)),
-    index: index + 1,                   
-    date: m.measureDate,
-    age: formatCorrectedAge(m.correctedAgeDays),
-  }));
+const X_MIN = 70;
+const X_MAX = 102;
+const Y_MAX = 16;
 
-  const xDomain: [number, number] = [0.70, 1.02]; 
-  const yDomain: [number, number] = [0, 16];
+export function CranialScatterChart({ data }: ZoneChartProps) {
+  // 按测量时间升序编号：1 = 最早一次测量
+  const scatterData = [...data]
+    .sort((a, b) => a.measureDate.localeCompare(b.measureDate) || a.id - b.id)
+    .map((m, index) => ({
+      x: Math.min(X_MAX, Math.max(X_MIN, m.cr)),
+      y: Math.min(Y_MAX, m.cvai),
+      cr: m.cr,
+      cvai: m.cvai,
+      index: index + 1,
+      date: m.measureDate,
+      age: formatCorrectedAge(m.correctedAgeDays),
+    }));
+
+  const xDomain: [number, number] = [X_MIN, X_MAX];
+  const yDomain: [number, number] = [0, Y_MAX];
 
   const colors = {
       bgRed: "#fca5a5",
@@ -160,8 +180,8 @@ export function CranialScatterChart({ data }: ZoneChartProps) {
       greenStroke: "#16a34a",
   };
 
-  // All ticks from 0.70 to 1.02 at 0.01 intervals for dense grid lines
-  const xTicks = Array.from({ length: 33 }, (_, i) => Number((0.70 + i * 0.01).toFixed(2)));
+  // 70～102 每 1 一条网格线
+  const xTicks = Array.from({ length: X_MAX - X_MIN + 1 }, (_, i) => X_MIN + i);
 
   // Chart margins - minimized left margin
   const chartMargin = { top: 15, right: 15, bottom: 25, left: 5 };
@@ -195,7 +215,7 @@ export function CranialScatterChart({ data }: ZoneChartProps) {
 
         {/* === HTML OVERLAY LABELS (z-20 ensures visibility above chart) === */}
 
-        {/* Plagiocephaly Label - at CR=0.845 */}
+        {/* Plagiocephaly Label */}
         <div 
           className="absolute z-10 flex flex-col items-center justify-center px-3 py-1.5 bg-white/90 rounded-full border border-red-400 shadow-sm pointer-events-none"
           style={{ left: '50%', top: '20px', transform: 'translateX(-50%)' }}>
@@ -236,11 +256,11 @@ export function CranialScatterChart({ data }: ZoneChartProps) {
           <span className="text-[9px] text-red-500 font-semibold leading-tight">Scaphocephaly</span>
         </div>
 
-        {/* Brachycephaly Label - at CR=0.985, CVAI=7.5 (right side in red zone) */}
+        {/* Brachycephaly Label (right side in red zone) */}
         <div 
           className="absolute z-10 flex flex-col items-center justify-center px-3 py-1.5 bg-white/90 rounded-full border border-red-400 shadow-sm pointer-events-none"
           style={{ right: '5%', top: '50%', transform: 'translateY(-50%)' }}>
-          <span className="text-xs font-bold text-gray-800 leading-tight">扁头</span>
+          <span className="text-xs font-bold text-gray-800 leading-tight">短头</span>
           <span className="text-[9px] text-red-500 font-semibold leading-tight">Brachycephaly</span>
         </div>
 
@@ -267,7 +287,7 @@ export function CranialScatterChart({ data }: ZoneChartProps) {
             {/* Grid */}
             <CartesianGrid strokeDasharray="2 2" stroke="#fecaca" strokeOpacity={0.8} />
             
-            {/* X Axis - show label only every 0.02 but grid line every 0.01 */}
+            {/* X Axis - label every 2, grid line every 1 */}
             <XAxis 
                 type="number" 
                 dataKey="x" 
@@ -275,11 +295,7 @@ export function CranialScatterChart({ data }: ZoneChartProps) {
                 domain={xDomain}
                 ticks={xTicks}
                 tick={{ fontSize: 8, fill: "#374151" }}
-                tickFormatter={(v) => {
-                  // Only show label for even ticks (0.70, 0.72, 0.74...)
-                  const cents = Math.round((v - 0.70) * 100);
-                  return cents % 2 === 0 ? v.toFixed(2) : '';
-                }}
+                tickFormatter={(v) => ((v - X_MIN) % 2 === 0 ? String(v) : "")}
                 axisLine={{ stroke: '#9ca3af' }}
                 tickLine={{ stroke: '#9ca3af' }}
             />
@@ -304,11 +320,11 @@ export function CranialScatterChart({ data }: ZoneChartProps) {
               isAnimationActive={false}
             />
 
-            {/* ZONES */}
-            <ReferenceArea x1={0.70} x2={1.02} y1={0} y2={16} fill={colors.bgRed} fillOpacity={0.6} stroke="none" />
-            <ReferenceArea x1={0.76} x2={0.95} y1={0} y2={8.75} fill={colors.yellowFill} fillOpacity={0.85} stroke={colors.yellowStroke} strokeWidth={2} />
-            <ReferenceArea x1={0.79} x2={0.92} y1={0} y2={6.25} fill={colors.blueFill} fillOpacity={0.85} stroke={colors.blueStroke} strokeWidth={2} />
-            <ReferenceArea x1={0.82} x2={0.87} y1={0} y2={3.5} fill={colors.greenFill} fillOpacity={1} stroke={colors.greenStroke} strokeWidth={2} />
+            {/* ZONES — 阈值来自 grade.ts：重度（背景）/ 中度 / 轻度 / 正常 */}
+            <ReferenceArea x1={X_MIN} x2={X_MAX} y1={0} y2={Y_MAX} fill={colors.bgRed} fillOpacity={0.6} stroke="none" />
+            <ReferenceArea x1={CR_SEVERE_DOLICHO_MAX} x2={CR_MODERATE_BRACHY_MAX} y1={0} y2={CVAI_MODERATE_MAX} fill={colors.yellowFill} fillOpacity={0.85} stroke={colors.yellowStroke} strokeWidth={2} />
+            <ReferenceArea x1={CR_MODERATE_DOLICHO_MAX} x2={CR_MILD_BRACHY_MAX} y1={0} y2={CVAI_MILD_MAX} fill={colors.blueFill} fillOpacity={0.85} stroke={colors.blueStroke} strokeWidth={2} />
+            <ReferenceArea x1={CR_NORMAL_MIN} x2={CR_NORMAL_MAX} y1={0} y2={CVAI_NORMAL_MAX} fill={colors.greenFill} fillOpacity={1} stroke={colors.greenStroke} strokeWidth={2} />
 
 
             {/* Data Points */}
@@ -335,9 +351,9 @@ const CustomTooltip = ({ active, payload }: any) => {
         const data = payload[0].payload;
         return (
             <div className="bg-white p-2 border border-slate-200 shadow-lg rounded-lg text-xs">
-                <p className="font-bold mb-1 text-gray-800">第 {data.index} 次测量</p>
-                <p className="text-gray-600">CR: <span className="font-mono font-bold">{data.x.toFixed(3)}</span></p>
-                <p className="text-gray-600">CVAI: <span className="font-mono font-bold">{data.y.toFixed(2)}</span></p>
+                <p className="font-bold mb-1 text-gray-800">第 {data.index} 次测量 · {data.date}</p>
+                <p className="text-gray-600">CR: <span className="font-mono font-bold">{data.cr.toFixed(1)}</span></p>
+                <p className="text-gray-600">CVAI: <span className="font-mono font-bold">{data.cvai.toFixed(1)}</span></p>
             </div>
         );
     }
