@@ -368,6 +368,13 @@ function ReportPage2({
   );
   const corrected = shouldUseCorrectedAge(infant.birthDate, infant.gestationalDays, measurement.measureDate);
   const rows = history.slice(-HISTORY_LIMIT).reverse();
+  // 早产儿 24 月后改用实际月龄：历史表中可能同时有矫正与未矫正的记录
+  const rowCorrected = rows.map((m) => shouldUseCorrectedAge(infant.birthDate, infant.gestationalDays, m.measureDate));
+  const ageHeader = rowCorrected.every(Boolean)
+    ? "矫正月龄"
+    : rowCorrected.some(Boolean)
+      ? "月龄（*为矫正）"
+      : "月龄";
 
   return (
     <div className="report-page">
@@ -413,7 +420,7 @@ function ReportPage2({
           <thead>
             <tr>
               <th>测量日期</th>
-              <th>{corrected ? "矫正月龄" : "月龄"}</th>
+              <th>{ageHeader}</th>
               <th>CR(%)</th>
               <th>CVAI(%)</th>
               <th>头围(cm)</th>
@@ -421,7 +428,7 @@ function ReportPage2({
             </tr>
           </thead>
           <tbody>
-            {rows.map((m) => {
+            {rows.map((m, i) => {
               const g = gradeAll(m);
               const b = getPercentileBand(m.headCircumference, daysToMonths(m.correctedAgeDays), infant.gender);
               return (
@@ -430,7 +437,10 @@ function ReportPage2({
                     {format(parseDbDate(m.measureDate), "yyyy-MM-dd")}
                     {m.id === measurement.id ? "（本次）" : ""}
                   </td>
-                  <td>{formatAgeDays(m.correctedAgeDays)}</td>
+                  <td>
+                    {formatAgeDays(m.correctedAgeDays)}
+                    {ageHeader === "月龄（*为矫正）" && rowCorrected[i] ? "*" : ""}
+                  </td>
                   <td>
                     {formatCR(m.cr)} {g.cr.name}
                   </td>

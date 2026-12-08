@@ -49,7 +49,8 @@ function buildSchema(birthDate: string) {
         .min(HC_RANGE_CM.min, `头围应在 ${HC_RANGE_CM.min}～${HC_RANGE_CM.max} cm 之间`)
         .max(HC_RANGE_CM.max, `头围应在 ${HC_RANGE_CM.min}～${HC_RANGE_CM.max} cm 之间`),
       suggestionItems: z.array(z.string()),
-      recheckMonths: z.number().int("请输入整数").min(1, "至少 1 个月").max(36, "最多 36 个月").optional(),
+      // 仅在勾选「N个月后复查」时校验（取消勾选后残留的值不应阻止保存）
+      recheckMonths: z.number().optional(),
       suggestionOther: z.string().optional(),
       otherHeadShape: z.string().optional(),
       examiner: z.string().optional(),
@@ -67,8 +68,13 @@ function buildSchema(birthDate: string) {
       if (v.measureDate && v.measureDate > today) {
         ctx.addIssue({ code: "custom", path: ["measureDate"], message: "测量日期不能晚于今天" });
       }
-      if (v.suggestionItems.includes("recheck") && v.recheckMonths === undefined) {
-        ctx.addIssue({ code: "custom", path: ["recheckMonths"], message: "请填写复查月数" });
+      if (v.suggestionItems.includes("recheck")) {
+        const n = v.recheckMonths;
+        if (n === undefined || Number.isNaN(n)) {
+          ctx.addIssue({ code: "custom", path: ["recheckMonths"], message: "请填写复查月数" });
+        } else if (!Number.isInteger(n) || n < 1 || n > 36) {
+          ctx.addIssue({ code: "custom", path: ["recheckMonths"], message: "请输入 1～36 的整数" });
+        }
       }
     });
 }
