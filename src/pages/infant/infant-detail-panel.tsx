@@ -15,6 +15,7 @@ import {
   Baby,
   Eye,
   Thermometer,
+  CalendarPlus,
 } from "lucide-react";
 import { Button, Card, CardContent, CardHeader } from "@/components/ui";
 import { useInfant, useMeasurementsByInfant, useDeleteInfant, useDeleteMeasurement } from "@/hooks";
@@ -147,7 +148,7 @@ export function InfantDetailPanel({ infantId, onEdit, onDeleted }: Props) {
           </div>
 
           {/* 详细信息 */}
-          <div className="grid grid-cols-4 gap-6 mt-6 pt-6 border-t border-slate-100">
+          <div className="grid grid-cols-3 gap-x-6 gap-y-5 mt-6 pt-6 border-t border-slate-100">
             <InfoItem
               icon={<Calendar className="w-4 h-4" />}
               label="出生日期"
@@ -169,9 +170,9 @@ export function InfantDetailPanel({ infantId, onEdit, onDeleted }: Props) {
               value={infant.incubator || "—"}
             />
             <InfoItem
-              icon={<IdCard className="w-4 h-4" />}
-              label="ID / 病历号"
-              value={infant.idNumber || "—"}
+              icon={<BedDouble className="w-4 h-4" />}
+              label="较多睡姿"
+              value={infant.sleepPosition || "—"}
             />
             <InfoItem
               icon={<Users className="w-4 h-4" />}
@@ -179,14 +180,19 @@ export function InfantDetailPanel({ infantId, onEdit, onDeleted }: Props) {
               value={infant.ethnicity || "—"}
             />
             <InfoItem
-              icon={<BedDouble className="w-4 h-4" />}
-              label="较多睡姿"
-              value={infant.sleepPosition || "—"}
+              icon={<IdCard className="w-4 h-4" />}
+              label="ID / 病历号"
+              value={infant.idNumber || "—"}
             />
             <InfoItem
               icon={<Phone className="w-4 h-4" />}
               label="联系电话"
               value={infant.phone}
+            />
+            <InfoItem
+              icon={<CalendarPlus className="w-4 h-4" />}
+              label="建档时间"
+              value={formatDate(infant.createdAt)}
             />
           </div>
         </CardContent>
