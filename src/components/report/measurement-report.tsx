@@ -5,6 +5,7 @@
 // 不再依赖滚动弹窗 + visibility 的方式（该方式在 WebView 中会打印出空白页）。
 // 图表使用固定宽高渲染，不依赖 ResponsiveContainer 测量。
 
+import { invoke } from "@tauri-apps/api/core";
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { Printer, Edit, X } from "lucide-react";
@@ -28,7 +29,21 @@ export function PrintPortal({ children }: { children: React.ReactNode }) {
   return createPortal(<div className="print-root">{children}</div>, document.body);
 }
 
-export function printReport() {
+/**
+ * 打印报告。macOS 桌面端（WKWebView）不响应 window.print()，改由 Rust 端调用原生打印；
+ * Windows（WebView2）和浏览器里直接用 window.print()。
+ */
+export async function printReport() {
+  const inTauri = "__TAURI_INTERNALS__" in window;
+  const isMac = /Mac/i.test(navigator.userAgent);
+  if (inTauri && isMac) {
+    try {
+      await invoke("print_webview");
+      return;
+    } catch (e) {
+      console.error("native print failed, falling back to window.print()", e);
+    }
+  }
   window.print();
 }
 
