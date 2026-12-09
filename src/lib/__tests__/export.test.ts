@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { unzipSync, strFromU8 } from "fflate";
-import { buildXlsx, columnName, escapeXml, sanitizeSheetName } from "@/lib/export/xlsx";
+import { buildXlsx, columnName, escapeXml, MAX_CELL_CHARS, sanitizeSheetName } from "@/lib/export/xlsx";
 import { buildExportSheets, defaultExportFileName } from "@/lib/export/export-data";
 import type { Infant, Measurement } from "@/types";
 
@@ -49,6 +49,28 @@ describe("xlsx helpers", () => {
   it("sanitizes sheet names", () => {
     expect(sanitizeSheetName("a/b:c")).toBe("a b c");
     expect(sanitizeSheetName("x".repeat(40))).toHaveLength(31);
+    expect(sanitizeSheetName("'abc'")).toBe("abc");
+    expect(Array.from(sanitizeSheetName("😀".repeat(40)))).toHaveLength(31);
+  });
+  it("dedupes sheet names case-insensitively within 31 chars", () => {
+    const sheets = Array.from({ length: 11 }, (_, i) => ({
+      name: i === 10 ? "X".repeat(40) : "x".repeat(40),
+      columns: [{ header: "A" }],
+      rows: [],
+    }));
+    const wb = strFromU8(unzipSync(buildXlsx(sheets))["xl/workbook.xml"]);
+    const names = [...wb.matchAll(/name="([^"]+)"/g)].map((m) => m[1]);
+    expect(new Set(names.map((n) => n.toLowerCase())).size).toBe(11);
+    expect(Math.max(...names.map((n) => n.length))).toBeLessThanOrEqual(31);
+  });
+  it("caps cell text at Excel's limit", () => {
+    const sheet = strFromU8(
+      unzipSync(buildXlsx([{ name: "a", columns: [{ header: "A" }], rows: [["y".repeat(40000)]] }]))[
+        "xl/worksheets/sheet1.xml"
+      ]
+    );
+    expect(sheet).toContain("y".repeat(MAX_CELL_CHARS) + "</t>");
+    expect(sheet).not.toContain("y".repeat(MAX_CELL_CHARS + 1));
   });
 });
 

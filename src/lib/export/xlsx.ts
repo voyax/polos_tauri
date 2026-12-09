@@ -45,10 +45,19 @@ export function columnName(index: number): string {
   return name;
 }
 
-/** 工作表名：去掉 Excel 不允许的字符，最长 31 个字符 */
-export function sanitizeSheetName(name: string): string {
-  const cleaned = name.replace(/[\\/?*[\]:]/g, " ").trim();
-  return (cleaned || "Sheet").slice(0, 31);
+/** 按字符（code point）截断，避免截断半个 emoji 等代理对 */
+function truncate(text: string, max: number): string {
+  const chars = Array.from(text);
+  return chars.length > max ? chars.slice(0, max).join("") : text;
+}
+
+/** Excel 单元格最多 32767 个字符 */
+export const MAX_CELL_CHARS = 32767;
+
+/** 工作表名：去掉 Excel 不允许的字符和首尾单引号，最长 31 个字符 */
+export function sanitizeSheetName(name: string, maxLength = 31): string {
+  const cleaned = name.replace(/[\\/?*[\]:]/g, " ").trim().replace(/^'+|'+$/g, "").trim();
+  return truncate(cleaned || "Sheet", maxLength);
 }
 
 function cellXml(ref: string, value: CellValue, style: number): string {
@@ -58,7 +67,7 @@ function cellXml(ref: string, value: CellValue, style: number): string {
     if (!Number.isFinite(value)) return "";
     return `<c r="${ref}"${s}><v>${value}</v></c>`;
   }
-  return `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`;
+  return `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${escapeXml(truncate(value, MAX_CELL_CHARS))}</t></is></c>`;
 }
 
 function sheetXml(sheet: SheetData): string {
@@ -104,11 +113,15 @@ const STYLES_XML =
 
 /** 生成 .xlsx 文件内容 */
 export function buildXlsx(sheets: SheetData[]): Uint8Array {
+  // 工作表名不能重复（Excel 不区分大小写），重名时加 (2)、(3)… 并保证总长不超过 31
   const names: string[] = [];
+  const taken = (n: string) => names.some((x) => x.toLowerCase() === n.toLowerCase());
   for (const s of sheets) {
     let name = sanitizeSheetName(s.name);
-    let k = 2;
-    while (names.includes(name)) name = `${sanitizeSheetName(s.name).slice(0, 28)}(${k++})`;
+    for (let k = 2; taken(name); k++) {
+      const suffix = `(${k})`;
+      name = sanitizeSheetName(s.name, 31 - suffix.length) + suffix;
+    }
     names.push(name);
   }
 

@@ -168,7 +168,11 @@ export type ExportResult =
  */
 export async function exportAllData(): Promise<ExportResult> {
   const { getAllInfants, getAllMeasurements } = await import("@/lib/database");
-  const [infants, measurements] = await Promise.all([getAllInfants(), getAllMeasurements()]);
+  // 先读测量记录再读档案，并只导出档案中存在的婴儿的记录，避免导出过程中新增/删除数据导致两张表对不上
+  const allMeasurements = await getAllMeasurements();
+  const infants = await getAllInfants();
+  const ids = new Set(infants.map((i) => i.id));
+  const measurements = allMeasurements.filter((m) => ids.has(m.infantId));
   const bytes = buildExportFile(infants, measurements);
   const fileName = defaultExportFileName();
   const counts = { infants: infants.length, measurements: measurements.length };
@@ -176,15 +180,20 @@ export async function exportAllData(): Promise<ExportResult> {
   if ("__TAURI_INTERNALS__" in window) {
     const { save } = await import("@tauri-apps/plugin-dialog");
     const { writeFile } = await import("@tauri-apps/plugin-fs");
-    const picked = await save({
-      title: "导出数据",
-      defaultPath: fileName,
-      filters: [{ name: "Excel 工作簿", extensions: ["xlsx"] }],
-    });
+    const ask = (defaultPath: string) =>
+      save({
+        title: "导出数据",
+        defaultPath,
+        filters: [{ name: "Excel 工作簿", extensions: ["xlsx"] }],
+      });
+    // 只能写入对话框返回的路径本身（对话框只把这个路径加入文件读写许可范围），不能自行补扩展名。
+    // Windows / macOS 的对话框会按过滤器补上 .xlsx；若仍没有扩展名，带上 .xlsx 再让用户确认一次。
+    let picked = await ask(fileName);
+    if (picked && !/\.xlsx$/i.test(picked)) picked = await ask(`${picked}.xlsx`);
     if (!picked) return { status: "cancelled" };
-    const path = /\.xlsx$/i.test(picked) ? picked : `${picked}.xlsx`;
-    await writeFile(path, bytes);
-    return { status: "saved", path, ...counts };
+    if (!/\.xlsx$/i.test(picked)) throw new Error("文件名需要以 .xlsx 结尾");
+    await writeFile(picked, bytes);
+    return { status: "saved", path: picked, ...counts };
   }
 
   const blob = new Blob([bytes as BlobPart], {
