@@ -1,6 +1,6 @@
 // 测量记录详情（只读）：展示录入时的全部内容，可从这里进入编辑或查看报告
 
-import { X, Edit, FileText, ClipboardList } from "lucide-react";
+import { X, Edit, FileText } from "lucide-react";
 import { Button, Card } from "@/components/ui";
 import { GradeBadge } from "@/components/common";
 import {
@@ -51,7 +51,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-const empty = <span className="text-slate-400 font-normal">未填写</span>;
+const empty = <span className="text-slate-400 font-normal">—</span>;
 
 export function MeasurementDetailDialog({ infant, measurement: m, onClose, onEdit, onReport }: Props) {
   const grades = gradeAll(m);
@@ -75,13 +75,10 @@ export function MeasurementDetailDialog({ infant, measurement: m, onClose, onEdi
         </button>
 
         <div className="p-6 overflow-y-auto flex-1 space-y-4">
-          <div>
-            <h2 className="text-lg font-semibold flex items-center gap-2">
-              <ClipboardList className="w-5 h-5 text-slate-400" />
-              测量详情
-            </h2>
-            <p className="text-sm text-slate-500 mt-1">
-              {infant.name} · {infant.gender === "male" ? "男" : "女"} · 测量日期 {formatDate(m.measureDate)}
+          <div className="pr-8">
+            <h2 className="text-base font-semibold text-slate-900">{formatDate(m.measureDate)}</h2>
+            <p className="text-sm text-slate-500 mt-0.5">
+              {infant.name} · {infant.gender === "male" ? "男" : "女"}
             </p>
           </div>
 
@@ -106,6 +103,11 @@ export function MeasurementDetailDialog({ infant, measurement: m, onClose, onEdi
                 </span>
               </Field>
               <Field label={corrected ? "矫正月龄" : "月龄"}>{formatAgeDays(m.correctedAgeDays)}</Field>
+              {m.otherHeadShape?.trim() && (
+                <div className="col-span-2">
+                  <Field label="其他头型">{m.otherHeadShape}</Field>
+                </div>
+              )}
             </div>
           </Section>
 
@@ -120,7 +122,6 @@ export function MeasurementDetailDialog({ infant, measurement: m, onClose, onEdi
 
           <Section title="报告信息">
             <div className="space-y-4">
-              <Field label="其他头型">{m.otherHeadShape || empty}</Field>
               <Field label="建议">
                 {suggestions.length ? (
                   <div className="flex flex-wrap gap-2">
@@ -138,9 +139,11 @@ export function MeasurementDetailDialog({ infant, measurement: m, onClose, onEdi
             </div>
           </Section>
 
-          <Section title="备注（不打印）">
-            <p className="text-sm text-slate-800 whitespace-pre-wrap">{m.remark?.trim() ? m.remark : empty}</p>
-          </Section>
+          {m.remark?.trim() && (
+            <Section title="备注（不打印）">
+              <p className="text-sm text-slate-800 whitespace-pre-wrap">{m.remark}</p>
+            </Section>
+          )}
 
           <p className="text-xs text-slate-400">
             录入时间 {formatDate(m.createdAt, "datetime")}
@@ -150,11 +153,11 @@ export function MeasurementDetailDialog({ infant, measurement: m, onClose, onEdi
 
         <div className="px-6 py-4 bg-slate-50 border-t flex justify-end gap-3 flex-shrink-0">
           <Button type="button" variant="outline" onClick={onReport}>
-            <FileText className="w-4 h-4 mr-1.5" />
+            <FileText className="w-4 h-4" />
             查看报告
           </Button>
           <Button type="button" onClick={onEdit}>
-            <Edit className="w-4 h-4 mr-1.5" />
+            <Edit className="w-4 h-4" />
             编辑
           </Button>
         </div>

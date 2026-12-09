@@ -14,6 +14,7 @@ import {
   BedDouble,
   Baby,
   Eye,
+  Thermometer,
 } from "lucide-react";
 import { Button, Card, CardContent, CardHeader } from "@/components/ui";
 import { useInfant, useMeasurementsByInfant, useDeleteInfant, useDeleteMeasurement } from "@/hooks";
@@ -130,7 +131,7 @@ export function InfantDetailPanel({ infantId, onEdit, onDeleted }: Props) {
             {/* 右侧：操作按钮 */}
             <div className="flex gap-2">
               <Button variant="outline" size="sm" onClick={onEdit}>
-                <Edit className="w-4 h-4 mr-1" />
+                <Edit className="w-4 h-4" />
                 编辑
               </Button>
               <Button 
@@ -139,7 +140,7 @@ export function InfantDetailPanel({ infantId, onEdit, onDeleted }: Props) {
                 className="text-red-500 hover:bg-red-50"
                 onClick={handleDelete}
               >
-                <Trash2 className="w-4 h-4 mr-1" />
+                <Trash2 className="w-4 h-4" />
                 删除
               </Button>
             </div>
@@ -147,25 +148,25 @@ export function InfantDetailPanel({ infantId, onEdit, onDeleted }: Props) {
 
           {/* 详细信息 */}
           <div className="grid grid-cols-4 gap-6 mt-6 pt-6 border-t border-slate-100">
-            <InfoItem 
+            <InfoItem
               icon={<Calendar className="w-4 h-4" />}
               label="出生日期"
               value={formatDate(infant.birthDate)}
             />
-            <InfoItem 
+            <InfoItem
               icon={<Clock className="w-4 h-4" />}
               label="孕周"
               value={formatGestationalAge(infant.gestationalDays)}
             />
-            <InfoItem 
-              icon={<Phone className="w-4 h-4" />}
-              label="联系电话"
-              value={infant.phone}
+            <InfoItem
+              icon={<Baby className="w-4 h-4" />}
+              label="产式"
+              value={infant.deliveryMode || "—"}
             />
-            <InfoItem 
-              icon={<Calendar className="w-4 h-4" />}
-              label="建档时间"
-              value={formatDate(infant.createdAt)}
+            <InfoItem
+              icon={<Thermometer className="w-4 h-4" />}
+              label="是否睡过保温箱"
+              value={infant.incubator || "—"}
             />
             <InfoItem
               icon={<IdCard className="w-4 h-4" />}
@@ -179,13 +180,13 @@ export function InfantDetailPanel({ infantId, onEdit, onDeleted }: Props) {
             />
             <InfoItem
               icon={<BedDouble className="w-4 h-4" />}
-              label="较多睡姿 / 保温箱"
-              value={`${infant.sleepPosition || "—"} / ${infant.incubator || "—"}`}
+              label="较多睡姿"
+              value={infant.sleepPosition || "—"}
             />
             <InfoItem
-              icon={<Baby className="w-4 h-4" />}
-              label="产式"
-              value={infant.deliveryMode || "—"}
+              icon={<Phone className="w-4 h-4" />}
+              label="联系电话"
+              value={infant.phone}
             />
           </div>
         </CardContent>
@@ -197,25 +198,25 @@ export function InfantDetailPanel({ infantId, onEdit, onDeleted }: Props) {
           {/* Tab 切换 */}
           <div className="flex gap-1 p-1 bg-slate-100 rounded-lg">
             <button
-              className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${
                 activeTab === "records"
                   ? "bg-white text-indigo-600 shadow-sm"
                   : "text-slate-600 hover:text-slate-900"
               }`}
               onClick={() => setActiveTab("records")}
             >
-              <Ruler className="w-4 h-4 inline mr-1.5" />
+              <Ruler className="w-4 h-4" />
               测量记录
             </button>
             <button
-              className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${
+              className={`inline-flex items-center gap-1.5 px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${
                 activeTab === "trends"
                   ? "bg-white text-indigo-600 shadow-sm"
                   : "text-slate-600 hover:text-slate-900"
               }`}
               onClick={() => setActiveTab("trends")}
             >
-              <TrendingUp className="w-4 h-4 inline mr-1.5" />
+              <TrendingUp className="w-4 h-4" />
               发育趋势
             </button>
           </div>
@@ -223,7 +224,7 @@ export function InfantDetailPanel({ infantId, onEdit, onDeleted }: Props) {
           {/* 新增按钮 */}
           {activeTab === "records" && (
             <Button size="sm" onClick={() => setShowMeasurementDialog(true)}>
-              <Plus className="w-4 h-4 mr-1" />
+              <Plus className="w-4 h-4" />
               新增记录
             </Button>
           )}
@@ -352,6 +353,8 @@ function MeasurementList({
   );
 }
 
+const actionClass = "h-7 gap-1 px-2 text-xs font-normal text-slate-600 [&_svg]:size-3.5";
+
 // 测量记录卡片
 export function MeasurementCard({ 
   measurement, 
@@ -377,39 +380,38 @@ export function MeasurementCard({
   };
 
   return (
-    <div className="p-4 bg-slate-50 rounded-lg hover:bg-slate-100 transition-colors">
-      {/* 顶部：日期和操作 */}
+    <div
+      className="p-4 bg-slate-50 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+      onClick={onDetail}
+    >
+      {/* 顶部：日期和操作（点击卡片空白处 = 查看详情） */}
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2 text-sm text-slate-600">
           <Calendar className="w-4 h-4" />
           {formatDate(m.measureDate)}
         </div>
-        <div className="flex gap-2">
-          <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={onDetail}>
-            <Eye className="w-3.5 h-3.5 mr-1" />
+        <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+          <Button variant="ghost" size="sm" className={actionClass} onClick={onDetail}>
+            <Eye />
             详情
           </Button>
-          <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={onReport}>
-            <FileText className="w-3.5 h-3.5 mr-1" />
+          <Button variant="ghost" size="sm" className={actionClass} onClick={onReport}>
+            <FileText />
             报告
           </Button>
-          <Button 
-            variant="ghost" 
-            size="sm" 
-            className="h-7 px-2 text-xs"
-            onClick={onEdit}
-          >
-            <Edit className="w-3.5 h-3.5 mr-1" />
+          <Button variant="ghost" size="sm" className={actionClass} onClick={onEdit}>
+            <Edit />
             编辑
           </Button>
-          <Button 
-            variant="ghost" 
-            size="sm" 
-            className="h-7 px-2 text-xs text-red-500 hover:text-red-600 hover:bg-red-50"
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 w-7 p-0 text-slate-400 hover:text-red-600 hover:bg-red-50"
             onClick={handleDelete}
+            title="删除"
+            aria-label="删除"
           >
-            <Trash2 className="w-3.5 h-3.5 mr-1" />
-            删除
+            <Trash2 />
           </Button>
         </div>
       </div>

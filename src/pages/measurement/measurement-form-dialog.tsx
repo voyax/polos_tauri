@@ -6,7 +6,7 @@ import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { format, parseISO } from "date-fns";
-import { X, Ruler, AlertCircle } from "lucide-react";
+import { X, AlertCircle } from "lucide-react";
 import { Button, Card, Input, DatePicker } from "@/components/ui";
 import {
   useCreateMeasurement,
@@ -30,11 +30,23 @@ import { SUGGESTION_OPTIONS, type Infant, type MeasurementFormData, type Suggest
 export const LENGTH_RANGE_MM = { min: 80, max: 250 };
 export const HC_RANGE_CM = { min: 25, max: 60 };
 
-const lengthField = (label: string) =>
+// 数值输入以字符串保存在表单中，便于按尺规读数格式显示一位小数（如 157.0）
+const numberField = (label: string, range: { min: number; max: number }, unit: string) =>
   z
-    .number({ message: `请输入${label}` })
-    .min(LENGTH_RANGE_MM.min, `${label}应在 ${LENGTH_RANGE_MM.min}～${LENGTH_RANGE_MM.max} mm 之间`)
-    .max(LENGTH_RANGE_MM.max, `${label}应在 ${LENGTH_RANGE_MM.min}～${LENGTH_RANGE_MM.max} mm 之间`);
+    .string()
+    .trim()
+    .min(1, `请输入${label}`)
+    .refine((v) => Number.isFinite(Number(v)), "请输入数字")
+    .refine(
+      (v) => Number(v) >= range.min && Number(v) <= range.max,
+      `${label}应在 ${range.min}～${range.max} ${unit} 之间`
+    );
+const lengthField = (label: string) => numberField(label, LENGTH_RANGE_MM, "mm");
+
+/** 表单字符串 → 数值（非法时为 NaN） */
+const num = (v: string | undefined) => (v === undefined || v.trim() === "" ? NaN : Number(v));
+/** 数值 → 一位小数字符串 */
+const fixed1 = (v: number) => v.toFixed(1);
 
 function buildSchema(birthDate: string) {
   return z
@@ -44,10 +56,7 @@ function buildSchema(birthDate: string) {
       length: lengthField("最大前后径L"),
       diagonalA: lengthField("左眉右枕径D1"),
       diagonalB: lengthField("右眉左枕径D2"),
-      headCircumference: z
-        .number({ message: "请输入头围" })
-        .min(HC_RANGE_CM.min, `头围应在 ${HC_RANGE_CM.min}～${HC_RANGE_CM.max} cm 之间`)
-        .max(HC_RANGE_CM.max, `头围应在 ${HC_RANGE_CM.min}～${HC_RANGE_CM.max} cm 之间`),
+      headCircumference: numberField("头围", HC_RANGE_CM, "cm"),
       suggestionItems: z.array(z.string()),
       // 仅在勾选「N个月后复查」时校验（取消勾选后残留的值不应阻止保存）
       recheckMonths: z.number().optional(),
@@ -57,7 +66,7 @@ function buildSchema(birthDate: string) {
       remark: z.string().optional(),
     })
     .superRefine((v, ctx) => {
-      if (v.width && v.length && v.width > v.length) {
+      if (num(v.width) > num(v.length)) {
         ctx.addIssue({ code: "custom", path: ["width"], message: "最大横径W 不应大于最大前后径L" });
       }
       const birth = birthDate.slice(0, 10);
@@ -85,11 +94,11 @@ const round1 = (v: number) => Math.round(v * 10) / 10;
 
 const emptyValues = (examiner = ""): FormValues => ({
   measureDate: format(new Date(), "yyyy-MM-dd"),
-  width: undefined as unknown as number,
-  length: undefined as unknown as number,
-  diagonalA: undefined as unknown as number,
-  diagonalB: undefined as unknown as number,
-  headCircumference: undefined as unknown as number,
+  width: "",
+  length: "",
+  diagonalA: "",
+  diagonalB: "",
+  headCircumference: "",
   suggestionItems: [],
   recheckMonths: undefined,
   suggestionOther: "",
@@ -102,11 +111,11 @@ function toFormData(v: FormValues): MeasurementFormData {
   const items = v.suggestionItems as SuggestionKey[];
   return {
     measureDate: v.measureDate,
-    width: round1(v.width),
-    length: round1(v.length),
-    diagonalA: round1(v.diagonalA),
-    diagonalB: round1(v.diagonalB),
-    headCircumference: round1(v.headCircumference),
+    width: round1(num(v.width)),
+    length: round1(num(v.length)),
+    diagonalA: round1(num(v.diagonalA)),
+    diagonalB: round1(num(v.diagonalB)),
+    headCircumference: round1(num(v.headCircumference)),
     suggestions: {
       items,
       recheckMonths: items.includes("recheck") ? v.recheckMonths : undefined,
@@ -148,6 +157,7 @@ export function MeasurementFormDialog({ open, onOpenChange, infant, measurementI
     watch,
     reset,
     control,
+    setValue,
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: emptyValues(),
@@ -166,11 +176,11 @@ export function MeasurementFormDialog({ open, onOpenChange, infant, measurementI
     if (open && isEdit && measurement) {
       reset({
         measureDate: measurement.measureDate.slice(0, 10),
-        width: measurement.width,
-        length: measurement.length,
-        diagonalA: measurement.diagonalA,
-        diagonalB: measurement.diagonalB,
-        headCircumference: measurement.headCircumference,
+        width: fixed1(measurement.width),
+        length: fixed1(measurement.length),
+        diagonalA: fixed1(measurement.diagonalA),
+        diagonalB: fixed1(measurement.diagonalB),
+        headCircumference: fixed1(measurement.headCircumference),
         suggestionItems: measurement.suggestions.items,
         recheckMonths: measurement.suggestions.recheckMonths,
         suggestionOther: measurement.suggestions.otherText ?? "",
@@ -187,8 +197,9 @@ export function MeasurementFormDialog({ open, onOpenChange, infant, measurementI
 
   // 实时计算指标
   const preview = useMemo(() => {
-    const { length, width, diagonalA, diagonalB, measureDate } = values;
-    if (![length, width, diagonalA, diagonalB].every((v) => typeof v === "number" && v > 0)) {
+    const { measureDate } = values;
+    const [length, width, diagonalA, diagonalB] = [values.length, values.width, values.diagonalA, values.diagonalB].map(num);
+    if (![length, width, diagonalA, diagonalB].every((v) => Number.isFinite(v) && v > 0)) {
       return null;
     }
     const indices = calculateHeadIndices({ length, width, diagonalA, diagonalB });
@@ -221,6 +232,14 @@ export function MeasurementFormDialog({ open, onOpenChange, infant, measurementI
     }
   };
 
+  // 失焦时把合法数值规整为一位小数（与尺规读数一致）
+  const formatOnBlur =
+    (name: "width" | "length" | "diagonalA" | "diagonalB" | "headCircumference") =>
+    (e: React.FocusEvent<HTMLInputElement>) => {
+      const v = num(e.target.value);
+      if (Number.isFinite(v)) setValue(name, fixed1(round1(v)), { shouldValidate: true });
+    };
+
   if (!open) return null;
 
   const mmField = (
@@ -235,7 +254,7 @@ export function MeasurementFormDialog({ open, onOpenChange, infant, measurementI
           type="number"
           step="0.1"
           inputMode="decimal"
-          {...register(name, { valueAsNumber: true })}
+          {...register(name, { onBlur: formatOnBlur(name) })}
           placeholder={placeholder}
           className={`pr-10 ${errors[name] ? "border-red-500" : ""}`}
         />
@@ -260,8 +279,7 @@ export function MeasurementFormDialog({ open, onOpenChange, infant, measurementI
 
         <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col min-h-0 flex-1">
           <div className="p-6 overflow-y-auto flex-1">
-            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-              <Ruler className="w-5 h-5 text-slate-400" />
+            <h2 className="text-lg font-semibold mb-4">
               {isEdit ? "编辑测量记录" : "新建测量记录"}
             </h2>
 
@@ -331,7 +349,7 @@ export function MeasurementFormDialog({ open, onOpenChange, infant, measurementI
                       type="number"
                       step="0.1"
                       inputMode="decimal"
-                      {...register("headCircumference", { valueAsNumber: true })}
+                      {...register("headCircumference", { onBlur: formatOnBlur("headCircumference") })}
                       placeholder="例如: 42.0"
                       className={`pr-10 ${errors.headCircumference ? "border-red-500" : ""}`}
                     />
@@ -384,11 +402,6 @@ export function MeasurementFormDialog({ open, onOpenChange, infant, measurementI
               <p className="text-xs font-medium text-slate-500">报告信息</p>
 
               <div>
-                <label className="text-sm text-slate-600 mb-1 block">其他头型</label>
-                <Input {...register("otherHeadShape")} placeholder="如有其他头型情况请填写（可选）" />
-              </div>
-
-              <div>
                 <label className="text-sm text-slate-600 mb-2 block">建议</label>
                 <div className="grid grid-cols-3 gap-x-3 gap-y-2">
                   {SUGGESTION_OPTIONS.map((opt) => (
@@ -422,6 +435,13 @@ export function MeasurementFormDialog({ open, onOpenChange, infant, measurementI
                 {selectedSuggestions.includes("other") && (
                   <Input className="mt-3" {...register("suggestionOther")} placeholder="其他建议内容" />
                 )}
+              </div>
+
+              <div>
+                <label className="text-sm text-slate-600 mb-1 block">
+                  其他头型 <span className="text-slate-400">（可选）</span>
+                </label>
+                <Input {...register("otherHeadShape")} placeholder="CR / CVAI 以外的头型问题，如舟状头、三角头" />
               </div>
 
               <div>

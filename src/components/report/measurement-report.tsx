@@ -71,12 +71,12 @@ export function MeasurementReportView({
           <div className="flex items-center gap-2">
             {onEdit && (
               <Button variant="outline" size="sm" onClick={onEdit}>
-                <Edit className="h-4 w-4 mr-1.5" />
+                <Edit className="h-4 w-4" />
                 编辑报告内容
               </Button>
             )}
             <Button size="sm" onClick={printReport} disabled={!measurement}>
-              <Printer className="h-4 w-4 mr-1.5" />
+              <Printer className="h-4 w-4" />
               打印报告
             </Button>
             {onClose && (

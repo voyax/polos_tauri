@@ -170,12 +170,14 @@ export function CranialScatterChart({ data }: ZoneChartProps) {
   const xDomain: [number, number] = [X_MIN, X_MAX];
   const yDomain: [number, number] = [0, Y_MAX];
 
+  // 分区配色与分级徽章一致（grade.ts GRADE_COLORS）：正常绿 / 轻度黄 / 中度橙 / 重度红
+  // 变量名沿用旧名：yellow* = 中度区，blue* = 轻度区
   const colors = {
       bgRed: "#fca5a5",
-      yellowFill: "#fde68a",
-      yellowStroke: "#f59e0b",
-      blueFill: "#a5f3fc",
-      blueStroke: "#06b6d4",
+      yellowFill: "#fed7aa",
+      yellowStroke: "#f97316",
+      blueFill: "#fef08a",
+      blueStroke: "#eab308",
       greenFill: "#4ade80",
       greenStroke: "#16a34a",
   };

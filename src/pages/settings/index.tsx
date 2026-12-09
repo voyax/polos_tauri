@@ -166,7 +166,7 @@ export function SettingsPage() {
                   variant="outline"
                   onClick={() => fileInputRef.current?.click()}
                 >
-                  <Upload className="w-4 h-4 mr-2" />
+                  <Upload className="w-4 h-4" />
                   选择图片
                 </Button>
                 <p className="text-xs text-slate-400 mt-2">
@@ -183,7 +183,7 @@ export function SettingsPage() {
                 variant="outline"
                 onClick={handleReset}
               >
-                <RotateCcw className="w-4 h-4 mr-2" />
+                <RotateCcw className="w-4 h-4" />
                 重置
               </Button>
             )}
@@ -193,14 +193,14 @@ export function SettingsPage() {
             >
               {saveSuccess ? (
                 <>
-                  <Check className="w-4 h-4 mr-2" />
+                  <Check className="w-4 h-4" />
                   已保存
                 </>
               ) : isSaving ? (
                 "保存中..."
               ) : (
                 <>
-                  <Save className="w-4 h-4 mr-2" />
+                  <Save className="w-4 h-4" />
                   保存设置
                 </>
               )}

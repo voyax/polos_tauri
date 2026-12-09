@@ -169,7 +169,7 @@ function TodayRecordsTable() {
         <div>录入时间</div>
         <div>姓名</div>
         <div>月龄</div>
-        <div>头围</div>
+        <div>头围(cm)</div>
         <div>CR(%)</div>
         <div>CVAI(%)</div>
       </div>
@@ -195,7 +195,7 @@ function TodayRecordsTable() {
                 {formatAgeDays(record.correctedAgeDays)}
               </div>
               <div className="text-sm text-slate-600 font-medium tabular-nums">
-                {record.headCircumference.toFixed(1)}cm
+                {record.headCircumference.toFixed(1)}
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-sm font-medium text-slate-900 tabular-nums">{formatCR(record.cr)}</span>
@@ -298,7 +298,7 @@ export function DashboardPage() {
           )}
         </div>
         <Button variant="outline" onClick={() => navigate("/infant")}>
-          <Users className="mr-2 h-4 w-4" />
+          <Users className="h-4 w-4" />
           档案管理
         </Button>
       </div>
