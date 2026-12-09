@@ -1,1 +1,1 @@
-export * from './who-percentiles';
+export * from './hc-percentiles';

@@ -1,12 +1,14 @@
 // 医院配置数据访问层
 
 import { getDatabase } from "./connection";
-import type { HospitalConfig } from "@/types";
+import { DEFAULT_REPORT_TITLE, type HospitalConfig } from "@/types";
 
 // 数据库返回的原始格式
 interface HospitalConfigRow {
   id: number;
   hospital_name: string;
+  report_title: string | null;
+  last_examiner: string | null;
   logo_path: string | null;
   updated_at: string;
 }
@@ -16,6 +18,8 @@ function rowToConfig(row: HospitalConfigRow): HospitalConfig {
   return {
     id: row.id,
     hospitalName: row.hospital_name,
+    reportTitle: row.report_title?.trim() || DEFAULT_REPORT_TITLE,
+    lastExaminer: row.last_examiner ?? undefined,
     logoPath: row.logo_path ?? undefined,
     updatedAt: row.updated_at,
   };
@@ -26,20 +30,21 @@ function rowToConfig(row: HospitalConfigRow): HospitalConfig {
  */
 export async function getHospitalConfig(): Promise<HospitalConfig> {
   const db = await getDatabase();
-  
+
   const rows = await db.select<HospitalConfigRow[]>(
     `SELECT * FROM hospital_config WHERE id = 1`
   );
-  
+
   if (rows.length === 0) {
     // 返回默认配置
     return {
       id: 1,
       hospitalName: "",
+      reportTitle: DEFAULT_REPORT_TITLE,
       updatedAt: new Date().toISOString(),
     };
   }
-  
+
   return rowToConfig(rows[0]);
 }
 
@@ -48,27 +53,29 @@ export async function getHospitalConfig(): Promise<HospitalConfig> {
  */
 export async function updateHospitalConfig(data: {
   hospitalName?: string;
+  reportTitle?: string;
+  lastExaminer?: string;
   logoPath?: string | null;
 }): Promise<void> {
   const db = await getDatabase();
-  
+
   const updates: string[] = [];
   const values: (string | null)[] = [];
   let paramIndex = 1;
-  
-  if (data.hospitalName !== undefined) {
-    updates.push(`hospital_name = $${paramIndex++}`);
-    values.push(data.hospitalName);
-  }
-  if (data.logoPath !== undefined) {
-    updates.push(`logo_path = $${paramIndex++}`);
-    values.push(data.logoPath);
-  }
-  
+  const set = (column: string, value: string | null) => {
+    updates.push(`${column} = $${paramIndex++}`);
+    values.push(value);
+  };
+
+  if (data.hospitalName !== undefined) set("hospital_name", data.hospitalName);
+  if (data.reportTitle !== undefined) set("report_title", data.reportTitle.trim() || DEFAULT_REPORT_TITLE);
+  if (data.lastExaminer !== undefined) set("last_examiner", data.lastExaminer.trim() || null);
+  if (data.logoPath !== undefined) set("logo_path", data.logoPath);
+
   if (updates.length === 0) return;
-  
+
   updates.push(`updated_at = CURRENT_TIMESTAMP`);
-  
+
   await db.execute(
     `UPDATE hospital_config SET ${updates.join(", ")} WHERE id = 1`,
     values

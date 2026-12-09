@@ -3,10 +3,12 @@ import { Building2, Upload, Save, Check, RotateCcw } from "lucide-react";
 import { Button, Card, CardContent, CardHeader, CardTitle, Input } from "@/components/ui";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getHospitalConfig, updateHospitalConfig, getSystemStats } from "@/lib/database";
+import { DEFAULT_REPORT_TITLE } from "@/types";
 
 export function SettingsPage() {
   const queryClient = useQueryClient();
   const [hospitalName, setHospitalName] = useState("");
+  const [reportTitle, setReportTitle] = useState(DEFAULT_REPORT_TITLE);
   const [logoPath, setLogoPath] = useState<string | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -31,6 +33,7 @@ export function SettingsPage() {
   useEffect(() => {
     if (config) {
       setHospitalName(config.hospitalName || "");
+      setReportTitle(config.reportTitle || DEFAULT_REPORT_TITLE);
       setLogoPath(config.logoPath || null);
     }
   }, [config]);
@@ -56,7 +59,8 @@ export function SettingsPage() {
     setIsSaving(true);
     try {
       await updateMutation.mutateAsync({
-        hospitalName,
+        hospitalName: hospitalName.trim(),
+        reportTitle: reportTitle.trim() || DEFAULT_REPORT_TITLE,
         logoPath: logoPath || undefined,
       });
       setSaveSuccess(true);
@@ -71,6 +75,7 @@ export function SettingsPage() {
   const handleReset = () => {
     if (config) {
       setHospitalName(config.hospitalName || "");
+      setReportTitle(config.reportTitle || DEFAULT_REPORT_TITLE);
       setLogoPath(config.logoPath || null);
       setLogoPreview(null);
     }
@@ -78,6 +83,7 @@ export function SettingsPage() {
 
   const hasChanges = config && (
     hospitalName !== (config.hospitalName || "") ||
+    reportTitle !== (config.reportTitle || DEFAULT_REPORT_TITLE) ||
     logoPath !== (config.logoPath || null)
   );
 
@@ -104,14 +110,27 @@ export function SettingsPage() {
         <CardContent className="space-y-6">
           {/* 医院名称 */}
           <div className="space-y-2">
-            <label className="text-sm font-medium text-slate-700">医院名称</label>
+            <label className="text-sm font-medium text-slate-700">医院名称（报告抬头）</label>
             <Input
               value={hospitalName}
               onChange={(e) => setHospitalName(e.target.value)}
               placeholder="请输入医院名称"
             />
             <p className="text-xs text-slate-400">
-              医院名称将显示在测量报告上
+              显示在测量报告顶部第一行
+            </p>
+          </div>
+
+          {/* 报告标题 */}
+          <div className="space-y-2">
+            <label className="text-sm font-medium text-slate-700">报告标题</label>
+            <Input
+              value={reportTitle}
+              onChange={(e) => setReportTitle(e.target.value)}
+              placeholder={DEFAULT_REPORT_TITLE}
+            />
+            <p className="text-xs text-slate-400">
+              留空则使用默认标题「{DEFAULT_REPORT_TITLE}」
             </p>
           </div>
 
@@ -147,7 +166,7 @@ export function SettingsPage() {
                   variant="outline"
                   onClick={() => fileInputRef.current?.click()}
                 >
-                  <Upload className="w-4 h-4 mr-2" />
+                  <Upload className="w-4 h-4" />
                   选择图片
                 </Button>
                 <p className="text-xs text-slate-400 mt-2">
@@ -164,7 +183,7 @@ export function SettingsPage() {
                 variant="outline"
                 onClick={handleReset}
               >
-                <RotateCcw className="w-4 h-4 mr-2" />
+                <RotateCcw className="w-4 h-4" />
                 重置
               </Button>
             )}
@@ -174,14 +193,14 @@ export function SettingsPage() {
             >
               {saveSuccess ? (
                 <>
-                  <Check className="w-4 h-4 mr-2" />
+                  <Check className="w-4 h-4" />
                   已保存
                 </>
               ) : isSaving ? (
                 "保存中..."
               ) : (
                 <>
-                  <Save className="w-4 h-4 mr-2" />
+                  <Save className="w-4 h-4" />
                   保存设置
                 </>
               )}

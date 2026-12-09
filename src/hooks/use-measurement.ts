@@ -7,9 +7,12 @@ import {
   createMeasurement,
   updateMeasurement,
   deleteMeasurement,
+  updateHospitalConfig,
 } from "@/lib/database";
 import { calculateHeadIndices, calculateCorrectedAgeDays } from "@/lib/calculators";
 import type { MeasurementFormData, Infant } from "@/types";
+import { dashboardKeys } from "./use-dashboard";
+import { hospitalConfigKey } from "./use-config";
 
 // 查询键
 export const measurementKeys = {
@@ -19,6 +22,41 @@ export const measurementKeys = {
   details: () => [...measurementKeys.all, "detail"] as const,
   detail: (id: number) => [...measurementKeys.details(), id] as const,
 };
+
+/** 表单数据 → 数据库写入数据（统一计算指标和矫正天龄） */
+function toWriteData(infant: Infant, data: MeasurementFormData) {
+  const indices = calculateHeadIndices(data);
+  return {
+    measureDate: data.measureDate,
+    length: data.length,
+    width: data.width,
+    diagonalA: data.diagonalA,
+    diagonalB: data.diagonalB,
+    headCircumference: data.headCircumference,
+    cr: indices.cr,
+    cvai: indices.cvai,
+    correctedAgeDays: calculateCorrectedAgeDays(
+      infant.birthDate,
+      infant.gestationalDays,
+      data.measureDate
+    ),
+    suggestions: data.suggestions,
+    otherHeadShape: data.otherHeadShape ?? "",
+    examiner: data.examiner ?? "",
+    remark: data.remark ?? "",
+  };
+}
+
+/** 记住最近一次使用的检测人员 */
+async function rememberExaminer(examiner: string | undefined) {
+  if (!examiner || !examiner.trim()) return;
+  // 仅用于下次自动填写，失败不影响测量记录的保存（避免提示失败后重复保存）
+  try {
+    await updateHospitalConfig({ lastExaminer: examiner.trim() });
+  } catch (e) {
+    console.error("remember examiner failed", e);
+  }
+}
 
 /**
  * 获取婴儿的测量记录列表
@@ -49,55 +87,21 @@ export function useCreateMeasurement() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({
-      infantId,
-      infant,
-      data,
-    }: {
-      infantId: number;
-      infant: Infant;
-      data: MeasurementFormData;
-    }) => {
-      // 计算指标
-      const indices = calculateHeadIndices({
-        length: data.length,
-        width: data.width,
-        diagonalA: data.diagonalA,
-        diagonalB: data.diagonalB,
-      });
-
-      // 计算矫正月龄
-      const correctedAgeDays = calculateCorrectedAgeDays(
-        new Date(infant.birthDate),
-        infant.gestationalDays,
-        new Date(data.measureDate)
-      );
-
-      return createMeasurement({
-        infantId,
-        measureDate: data.measureDate,
-        length: data.length,
-        width: data.width,
-        diagonalA: data.diagonalA,
-        diagonalB: data.diagonalB,
-        headCircumference: data.headCircumference,
-        cr: indices.cr,
-        diff: indices.diff,
-        cvai: indices.cvai,
-        correctedAgeDays,
-        remark: data.remark,
-      });
+    mutationFn: async ({ infant, data }: { infant: Infant; data: MeasurementFormData }) => {
+      const id = await createMeasurement({ infantId: infant.id, ...toWriteData(infant, data) });
+      await rememberExaminer(data.examiner);
+      return id;
     },
-    onSuccess: (_, { infantId }) => {
-      queryClient.invalidateQueries({ queryKey: measurementKeys.byInfant(infantId) });
-      // 也刷新 dashboard 数据
-      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+    onSuccess: (_, { infant }) => {
+      queryClient.invalidateQueries({ queryKey: measurementKeys.byInfant(infant.id) });
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
+      queryClient.invalidateQueries({ queryKey: hospitalConfigKey });
     },
   });
 }
 
 /**
- * 更新测量记录
+ * 更新测量记录（完整表单）
  */
 export function useUpdateMeasurement() {
   const queryClient = useQueryClient();
@@ -105,61 +109,21 @@ export function useUpdateMeasurement() {
   return useMutation({
     mutationFn: async ({
       id,
-      infantId,
       infant,
       data,
     }: {
       id: number;
-      infantId: number;
       infant: Infant;
-      data: Partial<MeasurementFormData>;
+      data: MeasurementFormData;
     }) => {
-      // infantId 用于 onSuccess 缓存失效
-      void infantId;
-      
-      const updateData: Parameters<typeof updateMeasurement>[1] = {};
-
-      // 如果有测量值更新，重新计算指标
-      if (
-        data.length !== undefined ||
-        data.width !== undefined ||
-        data.diagonalA !== undefined ||
-        data.diagonalB !== undefined
-      ) {
-        // 需要所有测量值
-        const indices = calculateHeadIndices({
-          length: data.length!,
-          width: data.width!,
-          diagonalA: data.diagonalA!,
-          diagonalB: data.diagonalB!,
-        });
-        updateData.cr = indices.cr;
-        updateData.diff = indices.diff;
-        updateData.cvai = indices.cvai;
-      }
-
-      if (data.measureDate) {
-        updateData.measureDate = data.measureDate;
-        updateData.correctedAgeDays = calculateCorrectedAgeDays(
-          new Date(infant.birthDate),
-          infant.gestationalDays,
-          new Date(data.measureDate)
-        );
-      }
-
-      if (data.length !== undefined) updateData.length = data.length;
-      if (data.width !== undefined) updateData.width = data.width;
-      if (data.diagonalA !== undefined) updateData.diagonalA = data.diagonalA;
-      if (data.diagonalB !== undefined) updateData.diagonalB = data.diagonalB;
-      if (data.headCircumference !== undefined) updateData.headCircumference = data.headCircumference;
-      if (data.remark !== undefined) updateData.remark = data.remark;
-
-      return updateMeasurement(id, updateData);
+      await updateMeasurement(id, toWriteData(infant, data));
+      await rememberExaminer(data.examiner);
     },
-    onSuccess: (_, { id, infantId }) => {
+    onSuccess: (_, { id, infant }) => {
       queryClient.invalidateQueries({ queryKey: measurementKeys.detail(id) });
-      queryClient.invalidateQueries({ queryKey: measurementKeys.byInfant(infantId) });
-      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      queryClient.invalidateQueries({ queryKey: measurementKeys.byInfant(infant.id) });
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
+      queryClient.invalidateQueries({ queryKey: hospitalConfigKey });
     },
   });
 }
@@ -174,7 +138,7 @@ export function useDeleteMeasurement() {
     mutationFn: (id: number) => deleteMeasurement(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: measurementKeys.lists() });
-      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
     },
   });
 }
