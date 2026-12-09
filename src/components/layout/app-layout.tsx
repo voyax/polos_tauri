@@ -1,116 +1,77 @@
-import { NavLink, Outlet } from "react-router-dom";
-import { 
-  LayoutDashboard, 
-  Baby, 
-  Settings,
-  Menu,
-  Building2
-} from "lucide-react";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { LayoutDashboard, Baby, Settings, Building2 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui";
-import { useState } from "react";
 import { useHospitalConfig } from "@/hooks";
+import { useAppStore } from "@/stores";
 
 interface NavItemProps {
   to: string;
   icon: React.ReactNode;
   label: string;
-  collapsed?: boolean;
+  /** 自定义激活判断（默认按路径前缀） */
+  active?: boolean;
 }
 
-function NavItem({ to, icon, label, collapsed }: NavItemProps) {
+// 固定窄栏：图标 + 文字，不再提供展开/收起
+function NavItem({ to, icon, label, active }: NavItemProps) {
   return (
     <NavLink
       to={to}
       className={({ isActive }) =>
         cn(
-          "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-all hover:bg-slate-100",
-          isActive
+          "flex flex-col items-center gap-1 rounded-lg py-2 text-[11px] leading-none transition-colors",
+          (active ?? isActive)
             ? "bg-slate-100 text-slate-900 font-medium"
-            : "text-slate-500",
-          collapsed && "justify-center px-2"
+            : "text-slate-500 hover:bg-slate-50 hover:text-slate-700"
         )
       }
     >
       {icon}
-      {!collapsed && <span>{label}</span>}
+      <span>{label}</span>
     </NavLink>
   );
 }
 
 export function AppLayout() {
-  const [collapsed, setCollapsed] = useState(false);
   const { data: hospitalConfig } = useHospitalConfig();
-  
+  const lastInfantId = useAppStore((s) => s.lastInfantId);
+  const { pathname } = useLocation();
+
   const hospitalName = hospitalConfig?.hospitalName || "婴儿头型测量";
   const logoPath = hospitalConfig?.logoPath;
-  
+
   return (
     <div className="flex h-screen bg-slate-50">
       {/* 侧边栏 */}
-      <aside
-        className={cn(
-          "flex flex-col border-r border-slate-200 bg-white transition-all duration-300",
-          collapsed ? "w-16" : "w-60"
-        )}
-      >
-        {/* 顶部 Logo 区域 */}
-        <div className="flex h-14 items-center border-b border-slate-200 px-4">
-          {collapsed ? (
-            logoPath ? (
-              <img src={logoPath} alt="Logo" className="h-8 w-8 object-contain mx-auto" />
-            ) : (
-              <Building2 className="h-6 w-6 text-slate-600 mx-auto" />
-            )
+      <aside className="flex w-[72px] flex-shrink-0 flex-col border-r border-slate-200 bg-white">
+        {/* 医院 Logo */}
+        <div className="flex h-16 items-center justify-center border-b border-slate-200" title={hospitalName}>
+          {logoPath ? (
+            <img src={logoPath} alt={hospitalName} className="h-9 w-9 rounded-lg object-contain" />
           ) : (
-            <div className="flex items-center gap-2 flex-1 min-w-0">
-              {logoPath ? (
-                <img src={logoPath} alt="Logo" className="h-8 w-8 object-contain flex-shrink-0" />
-              ) : (
-                <Building2 className="h-6 w-6 text-slate-600 flex-shrink-0" />
-              )}
-              <span className="font-semibold text-sm truncate">{hospitalName}</span>
-            </div>
+            <Building2 className="h-6 w-6 text-slate-500" />
           )}
-          <Button
-            variant="ghost"
-            size="icon"
-            className={cn("flex-shrink-0", collapsed && "hidden")}
-            onClick={() => setCollapsed(!collapsed)}
-          >
-            <Menu className="h-5 w-5" />
-          </Button>
         </div>
 
-        {/* 导航菜单 */}
+        {/* 导航 */}
         <nav className="flex-1 space-y-1 p-2">
+          <NavItem to="/" icon={<LayoutDashboard className="h-5 w-5" />} label="首页" active={pathname === "/"} />
           <NavItem
-            to="/"
-            icon={<LayoutDashboard className="h-5 w-5" />}
-            label="首页"
-            collapsed={collapsed}
-          />
-          <NavItem
-            to="/infant"
+            to={lastInfantId ? `/infant/${lastInfantId}` : "/infant"}
             icon={<Baby className="h-5 w-5" />}
-            label="婴儿管理"
-            collapsed={collapsed}
+            label="宝宝档案"
+            active={pathname.startsWith("/infant")}
           />
         </nav>
 
-        {/* 底部设置 */}
+        {/* 设置 */}
         <div className="border-t border-slate-200 p-2">
-          <NavItem
-            to="/settings"
-            icon={<Settings className="h-5 w-5" />}
-            label="系统设置"
-            collapsed={collapsed}
-          />
+          <NavItem to="/settings" icon={<Settings className="h-5 w-5" />} label="设置" />
         </div>
       </aside>
 
       {/* 主内容区 */}
-      <main className="flex-1 overflow-auto">
+      <main className="flex-1 min-w-0 overflow-auto">
         <Outlet />
       </main>
     </div>

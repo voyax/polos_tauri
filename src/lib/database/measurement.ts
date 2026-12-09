@@ -282,11 +282,11 @@ export async function getWeekMeasurementCount(): Promise<number> {
 }
 
 /**
- * 统计查询：异常比例（最近一次测量中 CR 或 CVAI 异常的婴儿占比）
+ * 统计查询：需关注的宝宝数（最近一次测量 CR 或 CVAI 异常）及已测量宝宝总数
  * 阈值与 grade.ts 一致：CR、CVAI 均取 1 位小数；CR 不在 82～87 之间，或 CVAI ≥ 3.5。
  * 每个婴儿只取一条最近记录（同一天多条时取最后录入的）
  */
-export async function getAbnormalRatio(): Promise<number> {
+export async function getAbnormalSummary(): Promise<{ abnormal: number; measured: number }> {
   const db = await getDatabase();
 
   const rows = await db.select<{ is_abnormal: number }[]>(
@@ -305,10 +305,7 @@ export async function getAbnormalRatio(): Promise<number> {
      )`
   );
 
-  if (rows.length === 0) return 0;
-
-  const abnormalCount = rows.filter((r) => r.is_abnormal === 1).length;
-  return abnormalCount / rows.length;
+  return { abnormal: rows.filter((r) => r.is_abnormal === 1).length, measured: rows.length };
 }
 
 /**

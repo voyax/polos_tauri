@@ -4,7 +4,7 @@ import { getDatabase } from "./connection";
 import {
   getTodayMeasurementCount,
   getWeekMeasurementCount,
-  getAbnormalRatio,
+  getAbnormalSummary,
   rowToMeasurement,
   localToday,
   type MeasurementRow,
@@ -16,26 +16,30 @@ export interface DashboardStats {
   todayMeasurements: number;
   weekMeasurements: number;
   totalInfants: number;
-  abnormalRatio: number;
+  /** 最近一次测量异常的宝宝数 */
+  abnormalInfants: number;
+  /** 有测量记录的宝宝数 */
+  measuredInfants: number;
 }
 
 /**
  * 获取 Dashboard 统计数据
  */
 export async function getDashboardStats(): Promise<DashboardStats> {
-  const [todayMeasurements, weekMeasurements, totalInfants, abnormalRatio] =
+  const [todayMeasurements, weekMeasurements, totalInfants, abnormal] =
     await Promise.all([
       getTodayMeasurementCount(),
       getWeekMeasurementCount(),
       getInfantCount(),
-      getAbnormalRatio(),
+      getAbnormalSummary(),
     ]);
 
   return {
     todayMeasurements,
     weekMeasurements,
     totalInfants,
-    abnormalRatio,
+    abnormalInfants: abnormal.abnormal,
+    measuredInfants: abnormal.measured,
   };
 }
 

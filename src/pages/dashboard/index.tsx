@@ -4,7 +4,6 @@ import {
   Ruler, 
   TrendingUp,
   CalendarDays,
-  Users,
   AlertTriangle,
   Search,
   X,
@@ -46,35 +45,28 @@ function StatCard({ title, value, description, icon, isLoading }: StatCardProps)
 }
 
 // 搜索下拉组件
-function SearchDropdown({ 
-  keyword, 
+function SearchDropdown({
+  keyword,
+  results,
+  isLoading,
+  activeIndex,
+  onHover,
   onSelect,
   onCreateNew,
-  onClose,
-}: { 
+}: {
   keyword: string;
+  results: InfantSearchResult[];
+  isLoading: boolean;
+  /** 键盘高亮项：0..results.length-1 为结果，results.length 为「新建」 */
+  activeIndex: number;
+  onHover: (index: number) => void;
   onSelect: (infant: InfantSearchResult) => void;
   onCreateNew: () => void;
-  onClose: () => void;
 }) {
-  const { data: results = [], isLoading } = useSearchInfants(keyword);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        onClose();
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [onClose]);
-
   if (!keyword.trim()) return null;
 
   return (
-    <div 
-      ref={dropdownRef}
+    <div
       className="absolute top-full left-0 right-0 mt-1 bg-white rounded-lg border border-slate-200 shadow-lg z-50 overflow-hidden"
     >
       {isLoading ? (
@@ -85,10 +77,14 @@ function SearchDropdown({
         <>
           {results.length > 0 && (
             <div className="max-h-64 overflow-y-auto border-b border-slate-100">
-              {results.map((infant) => (
+              {results.map((infant, i) => (
                 <button
                   key={infant.id}
-                  className="w-full flex items-center gap-3 p-3 hover:bg-slate-50 transition-colors text-left"
+                  className={`w-full flex items-center gap-3 p-3 transition-colors text-left ${
+                    activeIndex === i ? "bg-slate-100" : ""
+                  }`}
+                  onMouseEnter={() => onHover(i)}
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={() => onSelect(infant)}
                 >
                   <div className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-medium ${
@@ -111,7 +107,11 @@ function SearchDropdown({
           )}
           
           <button
-            className="w-full flex items-center gap-3 p-4 hover:bg-slate-50 transition-colors text-left"
+            className={`w-full flex items-center gap-3 p-4 transition-colors text-left ${
+              activeIndex === results.length ? "bg-slate-100" : ""
+            }`}
+            onMouseEnter={() => onHover(results.length)}
+            onMouseDown={(e) => e.preventDefault()}
             onClick={onCreateNew}
           >
             <div className="w-9 h-9 rounded-full bg-indigo-50 flex items-center justify-center">
@@ -156,7 +156,7 @@ function TodayRecordsTable() {
       <div className="flex flex-col items-center justify-center py-12 text-slate-400">
         <Ruler className="w-12 h-12 mb-3 stroke-1" />
         <p className="text-lg font-medium text-slate-500">今日暂无测量记录</p>
-        <p className="text-sm">在上方搜索框搜索宝宝开始测量</p>
+        <p className="text-sm">搜索宝宝或新建档案后开始测量</p>
       </div>
     );
   }
@@ -244,8 +244,24 @@ export function DashboardPage() {
   const navigate = useNavigate();
   const [keyword, setKeyword] = useState("");
   const [showDropdown, setShowDropdown] = useState(false);
-  
+  const [activeIndex, setActiveIndex] = useState(0);
+  const searchBoxRef = useRef<HTMLDivElement>(null);
+
   const { data: stats, isLoading } = useDashboardStats();
+  const { data: results = [], isLoading: isSearching } = useSearchInfants(keyword);
+
+  // 结果变化时默认高亮第一项（回车即打开）
+  useEffect(() => setActiveIndex(0), [keyword, results.length]);
+
+  // 点击搜索框外部时收起下拉
+  useEffect(() => {
+    if (!showDropdown) return;
+    const handle = (event: MouseEvent) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(event.target as Node)) setShowDropdown(false);
+    };
+    document.addEventListener("mousedown", handle);
+    return () => document.removeEventListener("mousedown", handle);
+  }, [showDropdown]);
 
   const handleSelect = useCallback((infant: InfantSearchResult) => {
     setKeyword("");
@@ -262,19 +278,41 @@ export function DashboardPage() {
     navigate(`/infant?create=true&${isPhone ? "phone" : "name"}=${encodeURIComponent(query)}`);
   }, [keyword, navigate]);
 
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Escape") {
+      if (showDropdown && keyword) setShowDropdown(false);
+      else setKeyword("");
+      return;
+    }
+    if (!keyword.trim() || isSearching) return;
+    const last = results.length; // 「新建」项
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      setShowDropdown(true);
+      setActiveIndex((i) => (e.key === "ArrowDown" ? (i >= last ? 0 : i + 1) : i <= 0 ? last : i - 1));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (activeIndex < results.length) handleSelect(results[activeIndex]);
+      else handleCreateNew();
+    }
+  };
+
   return (
     <div className="flex flex-col gap-6 p-6 h-full">
       {/* 搜索栏 */}
       <div className="flex items-center gap-4">
-        <div className="relative flex-1">
+        <div className="relative flex-1" ref={searchBoxRef}>
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <Input
-            placeholder="搜索宝宝姓名或手机号..."
+            placeholder="搜索宝宝姓名、手机号或病历号"
             value={keyword}
+            autoFocus
             onChange={(e) => {
               setKeyword(e.target.value);
               setShowDropdown(true);
             }}
+            onFocus={() => keyword && setShowDropdown(true)}
+            onKeyDown={handleSearchKeyDown}
             className="pl-10 pr-10"
           />
           {keyword && (
@@ -291,15 +329,18 @@ export function DashboardPage() {
           {showDropdown && (
             <SearchDropdown
               keyword={keyword}
+              results={results}
+              isLoading={isSearching}
+              activeIndex={activeIndex}
+              onHover={setActiveIndex}
               onSelect={handleSelect}
               onCreateNew={handleCreateNew}
-              onClose={() => setShowDropdown(false)}
             />
           )}
         </div>
-        <Button variant="outline" onClick={() => navigate("/infant")}>
-          <Users className="h-4 w-4" />
-          档案管理
+        <Button onClick={() => navigate("/infant?create=true")}>
+          <Plus className="h-4 w-4" />
+          新建档案
         </Button>
       </div>
 
@@ -327,9 +368,9 @@ export function DashboardPage() {
           isLoading={isLoading}
         />
         <StatCard
-          title="异常比例"
-          value={stats ? `${(stats.abnormalRatio * 100).toFixed(0)}%` : "0%"}
-          description="需关注比例"
+          title="需关注"
+          value={`${stats?.abnormalInfants ?? 0} 位`}
+          description={`最近一次测量异常 · 共 ${stats?.measuredInfants ?? 0} 位`}
           icon={<AlertTriangle className="h-4 w-4 text-amber-500" />}
           isLoading={isLoading}
         />

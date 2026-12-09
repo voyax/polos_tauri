@@ -12,16 +12,19 @@ import { InfantFormDialog } from "./infant-form-dialog";
 import { InfantDetailPanel } from "./infant-detail-panel";
 import { calculateActualAgeDays, formatAgeDays } from "@/lib/calculators";
 import type { InfantSearchResult } from "@/types";
+import { useAppStore } from "@/stores";
+import { INFANT_LIST_LIMIT } from "@/lib/database";
 
 export function InfantListPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  
+  const [searchParams, setSearchParams] = useSearchParams();
+  const setLastInfantId = useAppStore((s) => s.setLastInfantId);
+
   const [keyword, setKeyword] = useState("");
-  const [selectedId, setSelectedId] = useState<number | null>(
-    id ? parseInt(id, 10) : null
-  );
+  // 选中的宝宝只由 URL 决定（/infant/:id），避免地址和页面不一致
+  const parsedId = id ? parseInt(id, 10) : NaN;
+  const selectedId = Number.isFinite(parsedId) ? parsedId : null;
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [editId, setEditId] = useState<number | null>(null);
   
@@ -35,33 +38,35 @@ export function InfantListPage() {
     }
   }, [searchParams]);
 
-  // 同步 URL id 到 state
+  // 记住最近查看的宝宝：从导航回到「宝宝档案」时直接打开
   useEffect(() => {
-    if (id) {
-      setSelectedId(parseInt(id, 10));
-    }
-  }, [id]);
+    if (selectedId) setLastInfantId(selectedId);
+  }, [selectedId, setLastInfantId]);
 
   const handleSelect = useCallback((infant: InfantSearchResult) => {
-    setSelectedId(infant.id);
     navigate(`/infant/${infant.id}`);
   }, [navigate]);
+
+  // 关闭新建弹窗时去掉地址里的 create/name/phone 参数，避免刷新或返回时再次弹出
+  const handleCreateDialogChange = useCallback((open: boolean) => {
+    setShowCreateDialog(open);
+    if (!open && searchParams.has("create")) setSearchParams({}, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   const handleCreate = useCallback(() => {
     setShowCreateDialog(true);
   }, []);
 
   const handleDeleted = useCallback(() => {
-    setSelectedId(null);
+    setLastInfantId(null);
     setEditId(null);
     navigate("/infant", { replace: true });
-  }, [navigate]);
+  }, [navigate, setLastInfantId]);
 
   const handleCreated = useCallback((newId: number) => {
     setShowCreateDialog(false);
-    setSelectedId(newId);
-    navigate(`/infant/${newId}`);
-  }, [navigate]);
+    navigate(`/infant/${newId}`, { replace: searchParams.has("create") });
+  }, [navigate, searchParams]);
 
   return (
     <div className="flex h-full">
@@ -72,7 +77,7 @@ export function InfantListPage() {
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <Input
-              placeholder="搜索姓名或手机号..."
+              placeholder="搜索姓名、手机号或病历号"
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
               className="pl-10"
@@ -109,6 +114,11 @@ export function InfantListPage() {
                   onClick={() => handleSelect(infant)}
                 />
               ))}
+              {infants.length >= INFANT_LIST_LIMIT && (
+                <p className="px-4 py-3 text-xs text-slate-400 text-center">
+                  仅显示最近 {INFANT_LIST_LIMIT} 位，搜索可查找其他宝宝
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -135,7 +145,7 @@ export function InfantListPage() {
       {/* 创建弹窗 */}
       <InfantFormDialog
         open={showCreateDialog}
-        onOpenChange={setShowCreateDialog}
+        onOpenChange={handleCreateDialogChange}
         prefillPhone={searchParams.get("phone") ?? undefined}
         prefillName={searchParams.get("name") ?? undefined}
         onSuccess={handleCreated}

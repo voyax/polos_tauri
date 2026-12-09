@@ -1,3 +1,4 @@
+import { useEscapeKey } from "@/hooks/use-escape-key";
 import { useState, useEffect } from "react";
 import { format } from "date-fns";
 import { useForm, Controller } from "react-hook-form";
@@ -150,6 +151,8 @@ export function InfantFormDialog({
   };
 
   const selectedGender = watch("gender");
+
+  useEscapeKey(open, () => onOpenChange(false));
 
   if (!open) return null;
 
