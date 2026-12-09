@@ -13,6 +13,7 @@ import {
   Users,
   BedDouble,
   Baby,
+  Eye,
 } from "lucide-react";
 import { Button, Card, CardContent, CardHeader } from "@/components/ui";
 import { useInfant, useMeasurementsByInfant, useDeleteInfant, useDeleteMeasurement } from "@/hooks";
@@ -25,7 +26,6 @@ import {
   formatAgeDays,
   formatCR,
   formatCVAI,
-  formatMM,
   calculateActualAgeDays,
   calculateCorrectedAgeDays,
   shouldUseCorrectedAge,
@@ -33,6 +33,7 @@ import {
 import { formatDate } from "@/lib/utils";
 import { NewMeasurementDialog } from "../measurement/new-measurement-dialog";
 import { EditMeasurementDialog } from "../measurement/edit-measurement-dialog";
+import { MeasurementDetailDialog } from "../measurement/measurement-detail-dialog";
 import type { Measurement, Infant } from "@/types";
 
 interface Props {
@@ -50,6 +51,8 @@ export function InfantDetailPanel({ infantId, onEdit, onDeleted }: Props) {
   const [showMeasurementDialog, setShowMeasurementDialog] = useState(false);
   const [editMeasurementId, setEditMeasurementId] = useState<number | null>(null);
   const [reportMeasurementId, setReportMeasurementId] = useState<number | null>(null);
+  const [detailMeasurementId, setDetailMeasurementId] = useState<number | null>(null);
+  const detailMeasurement = measurements.find((m) => m.id === detailMeasurementId);
   const [activeTab, setActiveTab] = useState<"records" | "trends">("records");
 
   if (isLoading) {
@@ -231,6 +234,7 @@ export function InfantDetailPanel({ infantId, onEdit, onDeleted }: Props) {
             <MeasurementList 
               measurements={measurements} 
               infant={infant}
+              onDetail={(id) => setDetailMeasurementId(id)}
               onEdit={(id) => setEditMeasurementId(id)}
               onReport={(id) => setReportMeasurementId(id)}
             />
@@ -246,6 +250,20 @@ export function InfantDetailPanel({ infantId, onEdit, onDeleted }: Props) {
           open={showMeasurementDialog}
           onOpenChange={setShowMeasurementDialog}
           infant={infant}
+        />
+      )}
+
+      {/* 测量详情（只读）；编辑弹窗渲染在其后，叠在上层，保存后详情自动刷新 */}
+      {infant && detailMeasurement && (
+        <MeasurementDetailDialog
+          infant={infant}
+          measurement={detailMeasurement}
+          onClose={() => setDetailMeasurementId(null)}
+          onEdit={() => setEditMeasurementId(detailMeasurement.id)}
+          onReport={() => {
+            setDetailMeasurementId(null);
+            setReportMeasurementId(detailMeasurement.id);
+          }}
         />
       )}
 
@@ -299,11 +317,13 @@ function InfoItem({
 function MeasurementList({ 
   measurements,
   infant,
+  onDetail,
   onEdit,
   onReport,
 }: { 
   measurements: Measurement[];
   infant: Infant;
+  onDetail: (id: number) => void;
   onEdit: (id: number) => void;
   onReport: (id: number) => void;
 }) {
@@ -323,6 +343,7 @@ function MeasurementList({
           key={m.id} 
           measurement={m} 
           infant={infant}
+          onDetail={() => onDetail(m.id)}
           onEdit={() => onEdit(m.id)}
           onReport={() => onReport(m.id)}
         />
@@ -335,11 +356,13 @@ function MeasurementList({
 export function MeasurementCard({ 
   measurement, 
   infant,
+  onDetail,
   onEdit,
   onReport,
 }: { 
   measurement: Measurement;
   infant: Infant;
+  onDetail: () => void;
   onEdit: () => void;
   onReport: () => void;
 }) {
@@ -362,6 +385,10 @@ export function MeasurementCard({
           {formatDate(m.measureDate)}
         </div>
         <div className="flex gap-2">
+          <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={onDetail}>
+            <Eye className="w-3.5 h-3.5 mr-1" />
+            详情
+          </Button>
           <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={onReport}>
             <FileText className="w-3.5 h-3.5 mr-1" />
             报告
@@ -417,23 +444,6 @@ export function MeasurementCard({
             {formatAgeDays(m.correctedAgeDays)}
           </span>
         </div>
-      </div>
-
-      {/* 原始读数（与尺规读数一致：mm，1 位小数） */}
-      <div className="mt-3 pt-3 border-t border-slate-100 grid grid-cols-4 gap-4 text-xs">
-        {(
-          [
-            ["最大横径W", m.width],
-            ["最大前后径L", m.length],
-            ["左眉右枕径D1", m.diagonalA],
-            ["右眉左枕径D2", m.diagonalB],
-          ] as const
-        ).map(([label, value]) => (
-          <div key={label}>
-            <p className="text-slate-500 mb-0.5">{label}</p>
-            <span className="text-sm text-slate-700 tabular-nums">{formatMM(value)} mm</span>
-          </div>
-        ))}
       </div>
     </div>
   );

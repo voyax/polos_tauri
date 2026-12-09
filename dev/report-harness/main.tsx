@@ -3,7 +3,8 @@
 // （MeasurementReportView + PrintPortal + HeadCircumferenceChart），用于无头 Chromium 截图 / 打印 PDF。
 //   ?view=report  女童报告（默认）
 //   ?view=boy     男童头围曲线（1.4 / 2.6 / 5.1 月）
-//   ?view=card    测量记录卡片（含 mm 原始读数）
+//   ?view=card    测量记录卡片
+//   ?view=detail  测量详情（只读）
 import React from "react";
 import ReactDOM from "react-dom/client";
 import "./harness.css";
@@ -11,6 +12,7 @@ import { MeasurementReportView } from "@/components/report/measurement-report";
 import { HeadCircumferenceChart } from "@/components/charts/hc-growth-chart";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MeasurementCard } from "@/pages/infant/infant-detail-panel";
+import { MeasurementDetailDialog } from "@/pages/measurement/measurement-detail-dialog";
 import { calculateHeadIndices, calculateCorrectedAgeDays } from "@/lib/calculators";
 import type { Infant, Measurement, ReportSuggestions } from "@/types";
 
@@ -93,10 +95,14 @@ function App() {
     return (
       <QueryClientProvider client={new QueryClient()}>
         <div id="card" style={{ padding: 24, background: "#f8fafc", width: 760 }}>
-          <MeasurementCard measurement={girlMeasurements[0]} infant={girl} onEdit={() => {}} onReport={() => {}} />
+          <MeasurementCard measurement={girlMeasurements[0]} infant={girl} onDetail={() => {}} onEdit={() => {}} onReport={() => {}} />
         </div>
       </QueryClientProvider>
     );
+  }
+  if (view === "detail") {
+    const m = { ...girlMeasurements[0], otherHeadShape: "", remark: "家长反馈宝宝习惯向右侧睡" };
+    return <MeasurementDetailDialog infant={girl} measurement={m} onClose={() => {}} onEdit={() => {}} onReport={() => {}} />;
   }
   if (view === "boy") {
     return (
