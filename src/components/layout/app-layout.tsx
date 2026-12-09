@@ -1,8 +1,9 @@
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { LayoutDashboard, Baby, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useHospitalConfig } from "@/hooks";
 import { useAppStore } from "@/stores";
+import appLogo from "@/assets/app-logo.png";
 
 interface NavItemProps {
   to: string;
@@ -44,15 +45,17 @@ export function AppLayout() {
     <div className="flex h-screen bg-slate-50">
       {/* 侧边栏 */}
       <aside className="flex w-[72px] flex-shrink-0 flex-col border-r border-slate-200 bg-white">
-        {/* 医院 Logo：只在设置里上传了 Logo 时显示，没有就不占位 */}
-        {logoPath && (
-          <div className="flex h-16 items-center justify-center border-b border-slate-200" title={hospitalName}>
-            <img src={logoPath} alt={hospitalName} className="h-9 w-9 rounded-lg object-contain" />
-          </div>
-        )}
+        {/* Logo：默认用应用图标，设置里上传了医院 Logo 就用医院的；点击回到首页 */}
+        <Link
+          to="/"
+          title={hospitalName ? `${hospitalName} · 首页` : "首页"}
+          className="flex h-16 items-center justify-center border-b border-slate-200 transition-opacity hover:opacity-80"
+        >
+          <img src={logoPath || appLogo} alt={hospitalName || "首页"} className="h-9 w-9 rounded-lg object-contain" />
+        </Link>
 
         {/* 导航 */}
-        <nav className="flex-1 space-y-1 p-2 pt-4">
+        <nav className="flex-1 space-y-1 p-2">
           <NavItem to="/" icon={<LayoutDashboard className="h-5 w-5" />} label="首页" active={pathname === "/"} />
           <NavItem
             to={lastInfantId ? `/infant/${lastInfantId}` : "/infant"}
