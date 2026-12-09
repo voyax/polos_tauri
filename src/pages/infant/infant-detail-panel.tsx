@@ -439,7 +439,7 @@ export function MeasurementCard({
           </div>
         </div>
         <div>
-          <p className="text-xs text-slate-500 mb-1">头围 (cm)</p>
+          <p className="text-xs text-slate-500 mb-1">头围 (mm)</p>
           <span className="text-sm font-medium text-slate-700">
             {m.headCircumference.toFixed(1)}
           </span>

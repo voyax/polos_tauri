@@ -57,13 +57,13 @@ const girl: Infant = {
 };
 
 const girlMeasurements: Measurement[] = [
-  makeMeasurement(girl, 1, "2024-12-20", { width: 120.4, length: 143.6, diagonalA: 146.0, diagonalB: 138.2, headCircumference: 38.6 }, { examiner: "测试医生" }),
-  makeMeasurement(girl, 2, "2025-02-15", { width: 124.6, length: 150.9, diagonalA: 152.3, diagonalB: 145.0, headCircumference: 40.6 }, { examiner: "测试医生" }),
+  makeMeasurement(girl, 1, "2024-12-20", { width: 120.4, length: 143.6, diagonalA: 146.0, diagonalB: 138.2, headCircumference: 386.0 }, { examiner: "测试医生" }),
+  makeMeasurement(girl, 2, "2025-02-15", { width: 124.6, length: 150.9, diagonalA: 152.3, diagonalB: 145.0, headCircumference: 406.0 }, { examiner: "测试医生" }),
   makeMeasurement(
     girl,
     3,
     "2025-04-09",
-    { width: 128.5, length: 157.0, diagonalA: 157.0, diagonalB: 149.9, headCircumference: 42.0 },
+    { width: 128.5, length: 157.0, diagonalA: 157.0, diagonalB: 149.9, headCircumference: 420.0 },
     {
       examiner: "测试医生",
       suggestions: { items: ["tummy_time", "right_side", "recheck"], recheckMonths: 1 },
@@ -84,9 +84,9 @@ const boy: Infant = {
 
 // 矫正月龄 1.4 / 2.6 / 5.1 月（43 / 79 / 155 天）
 const boyMeasurements: Measurement[] = [
-  makeMeasurement(boy, 11, "2025-02-13", { width: 118.0, length: 140.0, diagonalA: 142.0, diagonalB: 139.0, headCircumference: 38.2 }),
-  makeMeasurement(boy, 12, "2025-03-21", { width: 121.0, length: 145.0, diagonalA: 147.0, diagonalB: 144.0, headCircumference: 40.6 }),
-  makeMeasurement(boy, 13, "2025-06-05", { width: 127.0, length: 152.0, diagonalA: 154.0, diagonalB: 150.0, headCircumference: 43.4 }),
+  makeMeasurement(boy, 11, "2025-02-13", { width: 118.0, length: 140.0, diagonalA: 142.0, diagonalB: 139.0, headCircumference: 382.0 }),
+  makeMeasurement(boy, 12, "2025-03-21", { width: 121.0, length: 145.0, diagonalA: 147.0, diagonalB: 144.0, headCircumference: 406.0 }),
+  makeMeasurement(boy, 13, "2025-06-05", { width: 127.0, length: 152.0, diagonalA: 154.0, diagonalB: 150.0, headCircumference: 434.0 }),
 ];
 
 function App() {

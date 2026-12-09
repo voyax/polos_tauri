@@ -105,6 +105,17 @@ fn get_migrations() -> Vec<Migration> {
             "#,
             kind: MigrationKind::Up,
         },
+        Migration {
+            version: 3,
+            description: "head_circumference_mm",
+            sql: r#"
+                -- 头围改为 mm 存储（与其他径线一致）。旧数据为 cm（< 100），换算为 mm 并保留 1 位小数
+                UPDATE measurements
+                SET head_circumference = ROUND(head_circumference * 10, 1)
+                WHERE head_circumference < 100;
+            "#,
+            kind: MigrationKind::Up,
+        },
     ]
 }
 

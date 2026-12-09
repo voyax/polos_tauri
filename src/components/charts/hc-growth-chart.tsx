@@ -18,6 +18,8 @@ import {
 } from "recharts";
 import {
   getHCData,
+  PERCENTILE_KEYS,
+  type HCPercentileRow,
   HC_MAX_MONTH,
   HC_STANDARD_LABEL,
   type HCGender,
@@ -93,12 +95,16 @@ export function HeadCircumferenceChart({
     [babyData]
   );
 
-  // 参考曲线：仅标准表格中的点
+  // 参考曲线：仅标准表格中的点；标准表单位为 cm，图中统一换算为 mm
   const referenceData = useMemo(
     () =>
       getHCData(gender)
         .filter((d) => d.month <= xMax)
-        .map((d) => ({ ...d, band: [d.P3, d.P97] as [number, number] })),
+        .map((d) => {
+          const mm = { ...d } as HCPercentileRow;
+          for (const k of PERCENTILE_KEYS) mm[k] = Math.round(d[k] * 100) / 10;
+          return { ...mm, band: [mm.P3, mm.P97] as [number, number] };
+        }),
     [gender, xMax]
   );
 
@@ -107,14 +113,14 @@ export function HeadCircumferenceChart({
       ...referenceData.flatMap((d) => [d.P3, d.P97]),
       ...babyData.map((d) => d.babyHC),
     ];
-    const min = Math.floor((Math.min(...values) - 1) / 2) * 2;
-    const max = Math.ceil((Math.max(...values) + 1) / 2) * 2;
+    const min = Math.floor((Math.min(...values) - 10) / 20) * 20;
+    const max = Math.ceil((Math.max(...values) + 10) / 20) * 20;
     return [min, max] as [number, number];
   }, [referenceData, babyData]);
 
   const yTicks = useMemo(() => {
     const ticks: number[] = [];
-    for (let v = yDomain[0]; v <= yDomain[1]; v += 2) ticks.push(v);
+    for (let v = yDomain[0]; v <= yDomain[1]; v += 20) ticks.push(v);
     return ticks;
   }, [yDomain]);
 
@@ -149,8 +155,8 @@ export function HeadCircumferenceChart({
         allowDataOverflow
         tick={{ fontSize: 11, fill: "#475569" }}
         stroke="#94a3b8"
-        width={44}
-        label={{ value: "头围 (cm)", angle: -90, position: "insideLeft", offset: 8, fontSize: 11, fill: "#64748b" }}
+        width={52}
+        label={{ value: "头围 (mm)", angle: -90, position: "insideLeft", offset: 8, fontSize: 11, fill: "#64748b" }}
       />
 
       {!width && (
@@ -169,7 +175,7 @@ export function HeadCircumferenceChart({
                       第 {baby.index} 次测量 · {baby.measureDate}
                     </div>
                     <div className="text-slate-500 mb-1">矫正月龄 {baby.ageLabel}</div>
-                    <div className="font-bold text-blue-600">头围 {baby.babyHC.toFixed(1)} cm</div>
+                    <div className="font-bold text-blue-600">头围 {baby.babyHC.toFixed(1)} mm</div>
                   </>
                 ) : (
                   <>
@@ -177,7 +183,7 @@ export function HeadCircumferenceChart({
                     <div className="space-y-0.5 text-slate-500">
                       {LINE_ORDER.map((k) => (
                         <div key={k}>
-                          {k}: {ref?.[k]?.toFixed(1)} cm
+                          {k}: {ref?.[k]?.toFixed(1)} mm
                         </div>
                       ))}
                     </div>

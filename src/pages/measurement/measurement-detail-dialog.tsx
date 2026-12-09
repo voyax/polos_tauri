@@ -56,7 +56,7 @@ const empty = <span className="text-slate-400 font-normal">—</span>;
 export function MeasurementDetailDialog({ infant, measurement: m, onClose, onEdit, onReport }: Props) {
   const grades = gradeAll(m);
   const corrected = shouldUseCorrectedAge(infant.birthDate, infant.gestationalDays, m.measureDate);
-  const band = getPercentileBand(m.headCircumference, daysToMonths(m.correctedAgeDays), infant.gender);
+  const band = getPercentileBand(m.headCircumference / 10, daysToMonths(m.correctedAgeDays), infant.gender);
   const suggestions = suggestionLabels(m.suggestions);
   const mm = (v: number) => <span className="tabular-nums">{formatMM(v)} mm</span>;
 
@@ -96,7 +96,7 @@ export function MeasurementDetailDialog({ infant, measurement: m, onClose, onEdi
                   <GradeBadge grade={grades.cvai} />
                 </div>
               </Field>
-              <Field label="头围 (cm)">
+              <Field label="头围 (mm)">
                 <span className="tabular-nums">{m.headCircumference.toFixed(1)}</span>
                 <span className="ml-2 text-xs font-normal text-slate-500">
                   {band ? `${band.range}，${band.level}` : "超出 0～3 岁参考范围"}

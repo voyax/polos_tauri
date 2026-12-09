@@ -362,7 +362,7 @@ function ReportPage2({
 }) {
   const genderLabel = infant.gender === "male" ? "男" : "女";
   const band = getPercentileBand(
-    measurement.headCircumference,
+    measurement.headCircumference / 10,
     daysToMonths(measurement.correctedAgeDays),
     infant.gender
   );
@@ -401,7 +401,7 @@ function ReportPage2({
           />
         </div>
         <div className="report-chart-summary">
-          本次头围 <b>{measurement.headCircumference.toFixed(1)} cm</b>，{corrected ? "矫正月龄" : "月龄"}{" "}
+          本次头围 <b>{measurement.headCircumference.toFixed(1)} mm</b>，{corrected ? "矫正月龄" : "月龄"}{" "}
           {formatAgeDays(measurement.correctedAgeDays)}
           {band ? (
             <>
@@ -423,14 +423,14 @@ function ReportPage2({
               <th>{ageHeader}</th>
               <th>CR(%)</th>
               <th>CVAI(%)</th>
-              <th>头围(cm)</th>
+              <th>头围(mm)</th>
               <th>头围评价</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((m, i) => {
               const g = gradeAll(m);
-              const b = getPercentileBand(m.headCircumference, daysToMonths(m.correctedAgeDays), infant.gender);
+              const b = getPercentileBand(m.headCircumference / 10, daysToMonths(m.correctedAgeDays), infant.gender);
               return (
                 <tr key={m.id} className={m.id === measurement.id ? "current" : undefined}>
                   <td>

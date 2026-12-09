@@ -1,5 +1,5 @@
 // 测量记录表单（新建 / 编辑共用）
-// 长度单位 mm（1 位小数），头围单位 cm（1 位小数）
+// 径线与头围单位均为 mm（1 位小数）
 
 import { useEffect, useMemo, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
@@ -28,7 +28,7 @@ import { SUGGESTION_OPTIONS, type Infant, type MeasurementFormData, type Suggest
 
 // 合理范围（用于输入校验）
 export const LENGTH_RANGE_MM = { min: 80, max: 250 };
-export const HC_RANGE_CM = { min: 25, max: 60 };
+export const HC_RANGE_MM = { min: 250, max: 600 };
 
 // 数值输入以字符串保存在表单中，便于按尺规读数格式显示一位小数（如 157.0）
 const numberField = (label: string, range: { min: number; max: number }, unit: string) =>
@@ -56,7 +56,7 @@ function buildSchema(birthDate: string) {
       length: lengthField("最大前后径L"),
       diagonalA: lengthField("左眉右枕径D1"),
       diagonalB: lengthField("右眉左枕径D2"),
-      headCircumference: numberField("头围", HC_RANGE_CM, "cm"),
+      headCircumference: numberField("头围", HC_RANGE_MM, "mm"),
       suggestionItems: z.array(z.string()),
       // 仅在勾选「N个月后复查」时校验（取消勾选后残留的值不应阻止保存）
       recheckMonths: z.number().optional(),
@@ -312,7 +312,7 @@ export function MeasurementFormDialog({ open, onOpenChange, infant, measurementI
             <div className="p-4 bg-slate-50 rounded-lg border border-slate-200 mb-4">
               <div className="flex items-center justify-between mb-3">
                 <p className="text-xs font-medium text-slate-500">测量数据</p>
-                <p className="text-xs text-slate-400">径线单位 mm，头围单位 cm，均保留 1 位小数</p>
+                <p className="text-xs text-slate-400">单位 mm，保留 1 位小数</p>
               </div>
 
               <div className="mb-4">
@@ -350,10 +350,10 @@ export function MeasurementFormDialog({ open, onOpenChange, infant, measurementI
                       step="0.1"
                       inputMode="decimal"
                       {...register("headCircumference", { onBlur: formatOnBlur("headCircumference") })}
-                      placeholder="例如: 42.0"
+                      placeholder="例如: 420.0"
                       className={`pr-10 ${errors.headCircumference ? "border-red-500" : ""}`}
                     />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">cm</span>
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">mm</span>
                   </div>
                   {errors.headCircumference && (
                     <p className="text-xs text-red-500 mt-1">{errors.headCircumference.message}</p>

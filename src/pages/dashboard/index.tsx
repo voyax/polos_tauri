@@ -169,7 +169,7 @@ function TodayRecordsTable() {
         <div>录入时间</div>
         <div>姓名</div>
         <div>月龄</div>
-        <div>头围(cm)</div>
+        <div>头围(mm)</div>
         <div>CR(%)</div>
         <div>CVAI(%)</div>
       </div>
