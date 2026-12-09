@@ -25,6 +25,7 @@ import {
   formatAgeDays,
   formatCR,
   formatCVAI,
+  formatMM,
   calculateActualAgeDays,
   calculateCorrectedAgeDays,
   shouldUseCorrectedAge,
@@ -331,7 +332,7 @@ function MeasurementList({
 }
 
 // 测量记录卡片
-function MeasurementCard({ 
+export function MeasurementCard({ 
   measurement, 
   infant,
   onEdit,
@@ -416,6 +417,23 @@ function MeasurementCard({
             {formatAgeDays(m.correctedAgeDays)}
           </span>
         </div>
+      </div>
+
+      {/* 原始读数（与尺规读数一致：mm，1 位小数） */}
+      <div className="mt-3 pt-3 border-t border-slate-100 grid grid-cols-4 gap-4 text-xs">
+        {(
+          [
+            ["最大横径W", m.width],
+            ["最大前后径L", m.length],
+            ["左眉右枕径D1", m.diagonalA],
+            ["右眉左枕径D2", m.diagonalB],
+          ] as const
+        ).map(([label, value]) => (
+          <div key={label}>
+            <p className="text-slate-500 mb-0.5">{label}</p>
+            <span className="text-sm text-slate-700 tabular-nums">{formatMM(value)} mm</span>
+          </div>
+        ))}
       </div>
     </div>
   );

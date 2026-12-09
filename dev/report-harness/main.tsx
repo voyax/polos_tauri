@@ -3,11 +3,14 @@
 // （MeasurementReportView + PrintPortal + HeadCircumferenceChart），用于无头 Chromium 截图 / 打印 PDF。
 //   ?view=report  女童报告（默认）
 //   ?view=boy     男童头围曲线（1.4 / 2.6 / 5.1 月）
+//   ?view=card    测量记录卡片（含 mm 原始读数）
 import React from "react";
 import ReactDOM from "react-dom/client";
-import "@/index.css";
+import "./harness.css";
 import { MeasurementReportView } from "@/components/report/measurement-report";
 import { HeadCircumferenceChart } from "@/components/charts/hc-growth-chart";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MeasurementCard } from "@/pages/infant/infant-detail-panel";
 import { calculateHeadIndices, calculateCorrectedAgeDays } from "@/lib/calculators";
 import type { Infant, Measurement, ReportSuggestions } from "@/types";
 
@@ -86,6 +89,15 @@ const boyMeasurements: Measurement[] = [
 
 function App() {
   const view = new URLSearchParams(location.search).get("view") ?? "report";
+  if (view === "card") {
+    return (
+      <QueryClientProvider client={new QueryClient()}>
+        <div id="card" style={{ padding: 24, background: "#f8fafc", width: 760 }}>
+          <MeasurementCard measurement={girlMeasurements[0]} infant={girl} onEdit={() => {}} onReport={() => {}} />
+        </div>
+      </QueryClientProvider>
+    );
+  }
   if (view === "boy") {
     return (
       <div style={{ padding: 24, background: "#fff", width: 900 }} id="boy-chart">
