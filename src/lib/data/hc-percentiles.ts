@@ -115,6 +115,85 @@ export function getHCData(gender: HCGender): HCPercentileRow[] {
   return gender === "male" ? HC_BOYS : HC_GIRLS;
 }
 
+// ---------------------------------------------------------------------------
+// 曲线绘制用的平滑数据（仅用于画图）
+//
+// 标准表数值保留 1 位小数（0.1 cm）。1 岁后每月增长仅 0.1～0.3 cm，四舍五入使逐月增量
+// 在 0.1/0.2/0.3 之间跳动，逐点连线会出现凹凸。这里对每条百分位曲线做带约束的平滑
+// （Whittaker 平滑，横轴取 ln(月龄+1)），并保证每个表格点与原值之差 ≤ 0.05 cm，
+// 即仍在原表四舍五入的误差范围内。百分位评价（getPercentileBand 等）仍使用原表数值。
+// ---------------------------------------------------------------------------
+
+/** 平滑后与原表的最大允许偏差（cm）：原表 1 位小数的舍入误差 */
+export const HC_SMOOTH_TOLERANCE = 0.05;
+
+function solveLinear(matrix: number[][], rhs: number[]): number[] {
+  const n = rhs.length;
+  const a = matrix.map((row, i) => [...row, rhs[i]]);
+  for (let i = 0; i < n; i++) {
+    let pivot = i;
+    for (let r = i + 1; r < n; r++) if (Math.abs(a[r][i]) > Math.abs(a[pivot][i])) pivot = r;
+    [a[i], a[pivot]] = [a[pivot], a[i]];
+    for (let r = 0; r < n; r++) {
+      if (r === i) continue;
+      const f = a[r][i] / a[i][i];
+      for (let c = i; c <= n; c++) a[r][c] -= f * a[i][c];
+    }
+  }
+  return a.map((row, i) => row[n] / row[i]);
+}
+
+/** 非等距 Whittaker 平滑：min Σ(z−y)² + λ Σ w·(二阶差商)² */
+function whittaker(x: number[], y: number[], lambda: number): number[] {
+  const n = x.length;
+  const m = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)));
+  for (let i = 1; i < n - 1; i++) {
+    const h0 = x[i] - x[i - 1];
+    const h1 = x[i + 1] - x[i];
+    const d = [2 / (h0 * (h0 + h1)), -2 / (h0 * h1), 2 / (h1 * (h0 + h1))];
+    const idx = [i - 1, i, i + 1];
+    const w = lambda * ((h0 + h1) / 2);
+    for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) m[idx[a]][idx[b]] += w * d[a] * d[b];
+  }
+  return solveLinear(m, y);
+}
+
+/** 在偏差 ≤ tolerance 的前提下取最大平滑强度（二分 λ） */
+export function smoothWithinTolerance(x: number[], y: number[], tolerance = HC_SMOOTH_TOLERANCE): number[] {
+  let lo = 0;
+  let hi = 10;
+  let best = [...y];
+  for (let it = 0; it < 40; it++) {
+    const lambda = (lo + hi) / 2;
+    const z = whittaker(x, y, lambda);
+    const maxDev = Math.max(...z.map((v, i) => Math.abs(v - y[i])));
+    if (maxDev <= tolerance) {
+      best = z;
+      lo = lambda;
+    } else {
+      hi = lambda;
+    }
+  }
+  return best;
+}
+
+const smoothCache = new Map<HCGender, HCPercentileRow[]>();
+
+/** 绘图用：平滑后的百分位曲线（与原表同样的月龄点） */
+export function getSmoothedHCData(gender: HCGender): HCPercentileRow[] {
+  const cached = smoothCache.get(gender);
+  if (cached) return cached;
+  const rows = getHCData(gender);
+  const x = rows.map((r) => Math.log(r.month + 1));
+  const smoothed = rows.map((r) => ({ ...r }));
+  for (const key of PERCENTILE_KEYS) {
+    const z = smoothWithinTolerance(x, rows.map((r) => r[key]));
+    z.forEach((v, i) => (smoothed[i][key] = v));
+  }
+  smoothCache.set(gender, smoothed);
+  return smoothed;
+}
+
 /**
  * 获取指定月龄的百分位值（表格年龄之间线性插值，含 24 月后的 3 月间隔）
  * 超出 0～36 月范围返回 null

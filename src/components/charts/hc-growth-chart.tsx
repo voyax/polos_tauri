@@ -18,6 +18,7 @@ import {
 } from "recharts";
 import {
   getHCData,
+  getSmoothedHCData,
   PERCENTILE_KEYS,
   type HCPercentileRow,
   HC_MAX_MONTH,
@@ -95,17 +96,24 @@ export function HeadCircumferenceChart({
     [babyData]
   );
 
-  // 参考曲线：仅标准表格中的点；标准表单位为 cm，图中统一换算为 mm
+  // 参考曲线：标准表格中的月龄点，数值经平滑（与原表偏差 ≤ 0.5 mm，见 getSmoothedHCData）；
+  // 标准表单位为 cm，图中统一换算为 mm
   const referenceData = useMemo(
     () =>
-      getHCData(gender)
+      getSmoothedHCData(gender)
         .filter((d) => d.month <= xMax)
         .map((d) => {
           const mm = { ...d } as HCPercentileRow;
-          for (const k of PERCENTILE_KEYS) mm[k] = Math.round(d[k] * 100) / 10;
+          for (const k of PERCENTILE_KEYS) mm[k] = d[k] * 10;
           return { ...mm, band: [mm.P3, mm.P97] as [number, number] };
         }),
     [gender, xMax]
+  );
+
+  // 提示框显示标准表原值（mm），曲线为平滑值
+  const rawByMonth = useMemo(
+    () => new Map(getHCData(gender).map((r) => [r.month, r])),
+    [gender]
   );
 
   const yDomain = useMemo(() => {
@@ -183,7 +191,7 @@ export function HeadCircumferenceChart({
                     <div className="space-y-0.5 text-slate-500">
                       {LINE_ORDER.map((k) => (
                         <div key={k}>
-                          {k}: {ref?.[k]?.toFixed(1)} mm
+                          {k}: {((rawByMonth.get(ref?.month)?.[k] ?? NaN) * 10).toFixed(1)} mm
                         </div>
                       ))}
                     </div>

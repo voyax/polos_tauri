@@ -14,6 +14,8 @@ import {
   HC_BOYS,
   HC_GIRLS,
   getHCData,
+  getSmoothedHCData,
+  PERCENTILE_KEYS,
   getPercentileValue,
   getPercentileBand,
 } from "@/lib/data/hc-percentiles";
@@ -114,4 +116,22 @@ describe("矫正年龄", () => {
     expect(shouldUseCorrectedAge("2023-01-01", 245, "2025-01-02")).toBe(false);
     expect(calculateCorrectedAgeDays("2023-01-01", 245, "2025-01-02")).toBe(732);
   });
+});
+
+describe("smoothed HC curves (drawing only)", () => {
+  for (const gender of ["male", "female"] as const) {
+    it(`${gender}: stays within 0.05 cm of the table and grows smoothly`, () => {
+      const raw = getHCData(gender);
+      const smooth = getSmoothedHCData(gender);
+      for (const key of PERCENTILE_KEYS) {
+        raw.forEach((r, i) => expect(Math.abs(smooth[i][key] - r[key])).toBeLessThanOrEqual(0.05 + 1e-9));
+        // 12～24 月逐月增量基本单调不增（原表舍入导致的跳动约 0.1 cm，平滑后 < 0.02 cm）
+        for (let m = 13; m < 24; m++) {
+          const inc0 = smooth[m][key] - smooth[m - 1][key];
+          const inc1 = smooth[m + 1][key] - smooth[m][key];
+          expect(inc1).toBeLessThanOrEqual(inc0 + 0.02);
+        }
+      }
+    });
+  }
 });
