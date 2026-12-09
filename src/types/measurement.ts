@@ -27,6 +27,15 @@ export interface ReportSuggestions {
 
 export const EMPTY_SUGGESTIONS: ReportSuggestions = { items: [] };
 
+/** 建议 → 文本列表（按选项顺序） */
+export function suggestionLabels(s: ReportSuggestions): string[] {
+  return SUGGESTION_OPTIONS.filter((o) => s.items.includes(o.key)).map((o) => {
+    if (o.key === "recheck") return s.recheckMonths ? `${s.recheckMonths}个月后复查` : "N个月后复查";
+    if (o.key === "other") return s.otherText ? `其他：${s.otherText}` : "其他";
+    return o.label;
+  });
+}
+
 export interface Measurement {
   id: number;
   infantId: number;

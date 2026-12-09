@@ -310,3 +310,14 @@ export async function getAbnormalRatio(): Promise<number> {
   const abnormalCount = rows.filter((r) => r.is_abnormal === 1).length;
   return abnormalCount / rows.length;
 }
+
+/**
+ * 获取全部测量记录（数据导出用，按婴儿、测量日期升序）
+ */
+export async function getAllMeasurements(): Promise<Measurement[]> {
+  const db = await getDatabase();
+  const rows = await db.select<MeasurementRow[]>(
+    `SELECT * FROM measurements ORDER BY infant_id ASC, measure_date ASC, id ASC`
+  );
+  return rows.map(rowToMeasurement);
+}

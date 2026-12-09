@@ -1,9 +1,10 @@
 import { useState, useRef, useEffect } from "react";
-import { Building2, Upload, Save, Check, RotateCcw } from "lucide-react";
+import { Building2, Upload, Save, Check, RotateCcw, Download } from "lucide-react";
 import { Button, Card, CardContent, CardHeader, CardTitle, Input } from "@/components/ui";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getHospitalConfig, updateHospitalConfig, getSystemStats } from "@/lib/database";
 import { DEFAULT_REPORT_TITLE } from "@/types";
+import { exportAllData } from "@/lib/export/export-data";
 
 export function SettingsPage() {
   const queryClient = useQueryClient();
@@ -212,10 +213,11 @@ export function SettingsPage() {
       {/* 数据统计 */}
       <Card className="mt-6">
         <CardHeader>
-          <CardTitle className="text-base">数据统计</CardTitle>
+          <CardTitle className="text-base">数据</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
           <DataStats />
+          <DataExport />
         </CardContent>
       </Card>
 
@@ -269,3 +271,48 @@ function DataStats() {
   );
 }
 
+
+// 数据导出：全部婴儿档案和测量记录 → Excel
+function DataExport() {
+  const [state, setState] = useState<
+    | { kind: "idle" }
+    | { kind: "busy" }
+    | { kind: "done"; text: string }
+    | { kind: "error"; text: string }
+  >({ kind: "idle" });
+
+  const handleExport = async () => {
+    setState({ kind: "busy" });
+    try {
+      const result = await exportAllData();
+      if (result.status === "cancelled") {
+        setState({ kind: "idle" });
+        return;
+      }
+      setState({
+        kind: "done",
+        text: `已导出 ${result.infants} 个档案、${result.measurements} 条测量记录到 ${result.path}`,
+      });
+    } catch (error) {
+      console.error("导出失败:", error);
+      setState({ kind: "error", text: `导出失败：${error instanceof Error ? error.message : String(error)}` });
+    }
+  };
+
+  return (
+    <div className="flex items-start justify-between gap-4 pt-4 border-t border-slate-100">
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-slate-700">导出数据</p>
+        <p className="text-xs text-slate-400 mt-1">
+          导出全部婴儿档案和测量记录为 Excel 表格（.xlsx），含测量值、评估结果和建议
+        </p>
+        {state.kind === "done" && <p className="text-xs text-emerald-600 mt-2 break-all">{state.text}</p>}
+        {state.kind === "error" && <p className="text-xs text-red-600 mt-2 break-all">{state.text}</p>}
+      </div>
+      <Button variant="outline" onClick={handleExport} disabled={state.kind === "busy"} className="shrink-0">
+        <Download className="w-4 h-4" />
+        {state.kind === "busy" ? "导出中..." : "导出 Excel"}
+      </Button>
+    </div>
+  );
+}

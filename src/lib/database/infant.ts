@@ -241,3 +241,12 @@ export async function getInfantCount(): Promise<number> {
 
   return rows[0].count;
 }
+
+/**
+ * 获取全部婴儿档案（数据导出用，按档案编号升序）
+ */
+export async function getAllInfants(): Promise<Infant[]> {
+  const db = await getDatabase();
+  const rows = await db.select<InfantRow[]>(`SELECT * FROM infants ORDER BY id ASC`);
+  return rows.map(rowToInfant);
+}

@@ -14,7 +14,7 @@ import {
 } from "@/lib/calculators";
 import { getPercentileBand } from "@/lib/data/hc-percentiles";
 import { formatDate } from "@/lib/utils";
-import { SUGGESTION_OPTIONS, type Infant, type Measurement, type ReportSuggestions } from "@/types";
+import { suggestionLabels, type Infant, type Measurement } from "@/types";
 
 interface Props {
   infant: Infant;
@@ -22,15 +22,6 @@ interface Props {
   onClose: () => void;
   onEdit: () => void;
   onReport: () => void;
-}
-
-/** 建议 → 文本列表（按选项顺序） */
-export function suggestionLabels(s: ReportSuggestions): string[] {
-  return SUGGESTION_OPTIONS.filter((o) => s.items.includes(o.key)).map((o) => {
-    if (o.key === "recheck") return s.recheckMonths ? `${s.recheckMonths}个月后复查` : "N个月后复查";
-    if (o.key === "other") return s.otherText ? `其他：${s.otherText}` : "其他";
-    return o.label;
-  });
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
