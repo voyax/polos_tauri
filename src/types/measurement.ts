@@ -37,7 +37,7 @@ export interface Measurement {
   width: number;       // 最大横径 W (mm)
   diagonalA: number;   // 左眉右枕径 D1 (mm)
   diagonalB: number;   // 右眉左枕径 D2 (mm)
-  headCircumference: number; // 头围 (cm)
+  headCircumference: number; // 头围 (mm)
 
   // 计算值
   cr: number;          // 颅骨指数 CR (%) = W / L × 100

@@ -283,7 +283,8 @@ export async function getWeekMeasurementCount(): Promise<number> {
 
 /**
  * 统计查询：异常比例（最近一次测量中 CR 或 CVAI 异常的婴儿占比）
- * 阈值与 grade.ts 一致：CR（取1位小数）不在 82～87 之间，或 CVAI ≥ 3.5
+ * 阈值与 grade.ts 一致：CR、CVAI 均取 1 位小数；CR 不在 82～87 之间，或 CVAI ≥ 3.5。
+ * 每个婴儿只取一条最近记录（同一天多条时取最后录入的）
  */
 export async function getAbnormalRatio(): Promise<number> {
   const db = await getDatabase();
@@ -292,15 +293,16 @@ export async function getAbnormalRatio(): Promise<number> {
     `SELECT
       CASE
         WHEN ROUND(m.cr, 1) < ${CR_NORMAL_MIN} OR ROUND(m.cr, 1) > ${CR_NORMAL_MAX}
-             OR ROUND(m.cvai, 2) >= ${CVAI_NORMAL_MAX}
+             OR ROUND(m.cvai, 1) >= ${CVAI_NORMAL_MAX}
         THEN 1 ELSE 0
       END as is_abnormal
      FROM measurements m
-     INNER JOIN (
-       SELECT infant_id, MAX(measure_date) as max_date
-       FROM measurements
-       GROUP BY infant_id
-     ) latest ON m.infant_id = latest.infant_id AND m.measure_date = latest.max_date`
+     WHERE m.id = (
+       SELECT m2.id FROM measurements m2
+       WHERE m2.infant_id = m.infant_id
+       ORDER BY m2.measure_date DESC, m2.id DESC
+       LIMIT 1
+     )`
   );
 
   if (rows.length === 0) return 0;

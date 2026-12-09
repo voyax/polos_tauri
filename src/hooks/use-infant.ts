@@ -91,23 +91,19 @@ export function useCreateInfant() {
 
 /**
  * 更新婴儿（完整表单）
- * 出生日期或孕周变化时，重新计算该婴儿所有测量记录的矫正天龄
+ * 保存后核对该婴儿所有测量记录的矫正天龄（出生日期或孕周变化时会更新）
  */
 export function useUpdateInfant() {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: async ({ id, data }: { id: number; data: InfantFormData }) => {
-      const before = await getInfantById(id);
       const writeData = toWriteData(data);
       await updateInfant(id, writeData);
 
-      const ageInputsChanged =
-        !before ||
-        before.birthDate !== writeData.birthDate ||
-        before.gestationalDays !== writeData.gestationalDays;
-
-      if (ageInputsChanged) {
+      // 每次保存都按当前出生日期/孕周核对矫正天龄，只写入有变化的记录。
+      // 不依赖「保存前后是否变化」判断，这样即使上次重算失败，再次保存也能补上。
+      {
         const measurements = await getMeasurementsByInfantId(id);
         const updates = measurements
           .map((m) => ({

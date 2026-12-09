@@ -185,7 +185,7 @@ export function MeasurementFormDialog({ open, onOpenChange, infant, measurementI
         recheckMonths: measurement.suggestions.recheckMonths,
         suggestionOther: measurement.suggestions.otherText ?? "",
         otherHeadShape: measurement.otherHeadShape ?? "",
-        examiner: measurement.examiner ?? config?.lastExaminer ?? "",
+        examiner: measurement.examiner ?? "",
         remark: measurement.remark ?? "",
       });
       setError(null);

@@ -119,7 +119,6 @@ fn get_migrations() -> Vec<Migration> {
     ]
 }
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
 /// 打印当前页面。macOS 的 WKWebView 不响应网页里的 window.print()，
 /// 需要由应用调用原生打印（Webview::print 打开系统打印对话框）。
 #[tauri::command]
@@ -127,6 +126,7 @@ fn print_webview(webview: tauri::Webview) -> Result<(), String> {
     webview.print().map_err(|e| e.to_string())
 }
 
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())

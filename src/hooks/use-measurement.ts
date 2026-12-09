@@ -49,8 +49,12 @@ function toWriteData(infant: Infant, data: MeasurementFormData) {
 
 /** 记住最近一次使用的检测人员 */
 async function rememberExaminer(examiner: string | undefined) {
-  if (examiner && examiner.trim()) {
+  if (!examiner || !examiner.trim()) return;
+  // 仅用于下次自动填写，失败不影响测量记录的保存（避免提示失败后重复保存）
+  try {
     await updateHospitalConfig({ lastExaminer: examiner.trim() });
+  } catch (e) {
+    console.error("remember examiner failed", e);
   }
 }
 

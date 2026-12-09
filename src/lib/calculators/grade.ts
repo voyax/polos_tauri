@@ -80,7 +80,7 @@ export function gradeCR(cr: number): GradeResult {
  * CVAI（斜头指数，%）分级
  */
 export function gradeCVAI(cvai: number): GradeResult {
-  const v = round(cvai, 2);
+  const v = round(cvai, 1); // 与显示（1 位小数）一致，避免显示 3.5 却评为正常
   if (v < CVAI_NORMAL_MAX) return makeResult(1, "normal");
   if (v < CVAI_MILD_MAX) return makeResult(2, "plagiocephaly");
   if (v < CVAI_MODERATE_MAX) return makeResult(3, "plagiocephaly");
