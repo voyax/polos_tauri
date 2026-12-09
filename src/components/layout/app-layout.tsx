@@ -5,6 +5,10 @@ import { useHospitalConfig } from "@/hooks";
 import { useAppStore } from "@/stores";
 import appLogo from "@/assets/app-logo.png";
 
+// macOS 使用沉浸式标题栏（tauri.conf.json: titleBarStyle Overlay），
+// 红黄绿按钮浮在侧边栏顶部，需要留出位置并提供拖动区域
+const isMac = /Mac/i.test(navigator.userAgent);
+
 interface NavItemProps {
   to: string;
   icon: React.ReactNode;
@@ -42,9 +46,17 @@ export function AppLayout() {
   const logoPath = hospitalConfig?.logoPath;
 
   return (
-    <div className="flex h-screen bg-slate-50">
+    <div className="relative flex h-screen bg-slate-50">
+      {isMac && (
+        // 主内容区顶部的窗口拖动条（所有页面顶部都有 ≥16px 内边距，不会挡住控件）
+        <div data-tauri-drag-region className="absolute left-[72px] right-0 top-0 z-40 h-4" />
+      )}
+
       {/* 侧边栏 */}
       <aside className="flex w-[72px] flex-shrink-0 flex-col border-r border-slate-200 bg-white">
+        {/* macOS 红黄绿按钮的位置，同时可拖动窗口、双击放大 */}
+        {isMac && <div data-tauri-drag-region className="h-10 flex-shrink-0" />}
+
         {/* Logo：默认用应用图标，设置里上传了医院 Logo 就用医院的；点击回到首页 */}
         <Link
           to="/"
