@@ -1,0 +1,27 @@
+name: Print check (temporary)
+on:
+  push:
+    branches: [ci/print-check]
+jobs:
+  print:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm i --no-save playwright-core http-server
+      - run: npx vite build --config dev/report-harness/vite.config.ts
+      - shell: pwsh
+        run: |
+          Start-Process -NoNewWindow npx -ArgumentList "http-server","dist-harness","-p","5321","-s"
+          Start-Sleep -Seconds 5
+          $env:PW_CHANNEL = "msedge"
+          node dev/report-harness/render.mjs http://localhost:5321 out
+          (Get-Item "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe").VersionInfo.ProductVersion
+      - uses: actions/upload-artifact@v4
+        with:
+          name: print-out
+          path: out

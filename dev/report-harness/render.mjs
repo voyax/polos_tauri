@@ -10,7 +10,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CORE || "playwright-core");
 const [baseUrl, outDir] = process.argv.slice(2);
 fs.mkdirSync(outDir, { recursive: true });
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {});
 const page = await browser.newPage({ viewport: { width: 1000, height: 1400 }, deviceScaleFactor: 2 });
 page.on("console", (m) => m.type() === "error" && console.log("[console]", m.text()));
 page.on("pageerror", (e) => console.log("[pageerror]", e.message));
