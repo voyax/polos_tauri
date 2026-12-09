@@ -1,6 +1,7 @@
 // 测量记录表单（新建 / 编辑共用）
 // 径线与头围单位均为 mm（1 位小数）
 
+import { useEscapeKey } from "@/hooks/use-escape-key";
 import { useEffect, useMemo, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -239,6 +240,8 @@ export function MeasurementFormDialog({ open, onOpenChange, infant, measurementI
       const v = num(e.target.value);
       if (Number.isFinite(v)) setValue(name, fixed1(round1(v)), { shouldValidate: true });
     };
+
+  useEscapeKey(open, () => onOpenChange(false));
 
   if (!open) return null;
 

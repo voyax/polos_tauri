@@ -4,6 +4,7 @@ import { Button, Card, CardContent, CardHeader, CardTitle, Input } from "@/compo
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getHospitalConfig, updateHospitalConfig, getSystemStats } from "@/lib/database";
 import { DEFAULT_REPORT_TITLE } from "@/types";
+import appLogo from "@/assets/app-logo.png";
 import { exportAllData } from "@/lib/export/export-data";
 
 export function SettingsPage() {
@@ -62,7 +63,7 @@ export function SettingsPage() {
       await updateMutation.mutateAsync({
         hospitalName: hospitalName.trim(),
         reportTitle: reportTitle.trim() || DEFAULT_REPORT_TITLE,
-        logoPath: logoPath || undefined,
+        logoPath: logoPath || null, // null = 清除自定义 Logo，恢复默认
       });
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 2000);
@@ -142,15 +143,11 @@ export function SettingsPage() {
             <div className="flex items-start gap-4">
               {/* Logo 预览 */}
               <div className="w-24 h-24 border-2 border-dashed border-slate-200 rounded-lg flex items-center justify-center overflow-hidden bg-slate-50">
-                {(logoPreview || logoPath) ? (
-                  <img 
-                    src={logoPreview || logoPath || ""} 
-                    alt="医院 Logo" 
-                    className="w-full h-full object-contain"
-                  />
-                ) : (
-                  <Building2 className="w-8 h-8 text-slate-300" />
-                )}
+                <img
+                  src={logoPreview || logoPath || appLogo}
+                  alt="医院 Logo"
+                  className="w-full h-full object-contain"
+                />
               </div>
 
               {/* 上传按钮 */}
@@ -162,16 +159,31 @@ export function SettingsPage() {
                   onChange={handleLogoSelect}
                   className="hidden"
                 />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <Upload className="w-4 h-4" />
-                  选择图片
-                </Button>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <Upload className="w-4 h-4" />
+                    选择图片
+                  </Button>
+                  {(logoPreview || logoPath) && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => {
+                        setLogoPath(null);
+                        setLogoPreview(null);
+                        if (fileInputRef.current) fileInputRef.current.value = "";
+                      }}
+                    >
+                      恢复默认
+                    </Button>
+                  )}
+                </div>
                 <p className="text-xs text-slate-400 mt-2">
-                  建议尺寸: 200x200px，支持 PNG、JPG 格式
+                  用于左上角和报告抬头（未上传时左上角用默认图标），建议 200×200px
                 </p>
               </div>
             </div>

@@ -5,8 +5,8 @@
 // 不再依赖滚动弹窗 + visibility 的方式（该方式在 WebView 中会打印出空白页）。
 // 图表使用固定宽高渲染，不依赖 ResponsiveContainer 测量。
 
+import { useEscapeKey } from "@/hooks/use-escape-key";
 import { invoke } from "@tauri-apps/api/core";
-import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { Printer, Edit, X } from "lucide-react";
 import { Button } from "@/components/ui";
@@ -58,12 +58,7 @@ export function MeasurementReportView({
   const measurement = measurements.find((m) => m.id === measurementId);
 
   // Esc 关闭
-  useEffect(() => {
-    if (!onClose) return;
-    const handler = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [onClose]);
+  useEscapeKey(!!onClose, onClose);
 
   const doc = measurement ? (
     <ReportDocument

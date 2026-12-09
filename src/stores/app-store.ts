@@ -9,19 +9,17 @@ interface AppState {
   selectedInfant: Infant | null;
   setSelectedInfant: (infant: Infant | null) => void;
   
-  // 侧边栏折叠状态
-  sidebarCollapsed: boolean;
-  setSidebarCollapsed: (collapsed: boolean) => void;
-  toggleSidebar: () => void;
+  // 最近查看的宝宝（从导航回到「宝宝档案」时直接打开）
+  lastInfantId: number | null;
+  setLastInfantId: (id: number | null) => void;
 }
 
 export const useAppStore = create<AppState>((set) => ({
   selectedInfant: null,
   setSelectedInfant: (infant) => set({ selectedInfant: infant }),
   
-  sidebarCollapsed: false,
-  setSidebarCollapsed: (collapsed) => set({ sidebarCollapsed: collapsed }),
-  toggleSidebar: () => set((state) => ({ sidebarCollapsed: !state.sidebarCollapsed })),
+  lastInfantId: null,
+  setLastInfantId: (id) => set({ lastInfantId: id }),
 }));
 
 // 搜索状态

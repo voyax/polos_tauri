@@ -1,5 +1,6 @@
 // 测量记录详情（只读）：展示录入时的全部内容，可从这里进入编辑或查看报告
 
+import { useEscapeKey } from "@/hooks/use-escape-key";
 import { X, Edit, FileText } from "lucide-react";
 import { Button, Card } from "@/components/ui";
 import { GradeBadge } from "@/components/common";
@@ -45,6 +46,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 const empty = <span className="text-slate-400 font-normal">—</span>;
 
 export function MeasurementDetailDialog({ infant, measurement: m, onClose, onEdit, onReport }: Props) {
+  useEscapeKey(true, onClose);
   const grades = gradeAll(m);
   const corrected = shouldUseCorrectedAge(infant.birthDate, infant.gestationalDays, m.measureDate);
   const band = getPercentileBand(m.headCircumference / 10, daysToMonths(m.correctedAgeDays), infant.gender);

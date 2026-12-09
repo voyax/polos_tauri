@@ -122,6 +122,9 @@ export async function getInfantById(id: number): Promise<Infant | null> {
   return rows.length > 0 ? rowToInfant(rows[0]) : null;
 }
 
+/** 列表/搜索最多返回的条数 */
+export const INFANT_LIST_LIMIT = 50;
+
 /**
  * 搜索婴儿（支持手机号、姓名、ID/病历号模糊匹配）
  */
@@ -139,8 +142,8 @@ export async function searchInfants(keyword: string): Promise<InfantSearchResult
      LEFT JOIN measurements m ON i.id = m.infant_id
      WHERE i.name LIKE $1 OR i.phone LIKE $1 OR i.id_number LIKE $1
      GROUP BY i.id
-     ORDER BY i.updated_at DESC
-     LIMIT 50`,
+     ORDER BY MAX(COALESCE(MAX(m.created_at), i.updated_at), i.updated_at) DESC
+     LIMIT ${INFANT_LIST_LIMIT}`,
     [searchPattern]
   );
 
@@ -150,7 +153,7 @@ export async function searchInfants(keyword: string): Promise<InfantSearchResult
 /**
  * 获取婴儿列表
  */
-export async function getInfants(limit = 50, offset = 0): Promise<InfantSearchResult[]> {
+export async function getInfants(limit = INFANT_LIST_LIMIT, offset = 0): Promise<InfantSearchResult[]> {
   const db = await getDatabase();
 
   const rows = await db.select<InfantSearchRow[]>(
@@ -161,7 +164,7 @@ export async function getInfants(limit = 50, offset = 0): Promise<InfantSearchRe
      FROM infants i
      LEFT JOIN measurements m ON i.id = m.infant_id
      GROUP BY i.id
-     ORDER BY i.updated_at DESC
+     ORDER BY MAX(COALESCE(MAX(m.created_at), i.updated_at), i.updated_at) DESC
      LIMIT $1 OFFSET $2`,
     [limit, offset]
   );

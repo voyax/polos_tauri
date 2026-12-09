@@ -1,3 +1,4 @@
+import { useEscapeKey } from "@/hooks/use-escape-key";
 import { AlertTriangle, X } from "lucide-react";
 import { Button, Card } from "@/components/ui";
 
@@ -24,6 +25,8 @@ export function ConfirmDialog({
   variant = "default",
   isLoading = false,
 }: ConfirmDialogProps) {
+  useEscapeKey(open && !isLoading, () => onOpenChange(false));
+
   if (!open) return null;
 
   const handleConfirm = async () => {
