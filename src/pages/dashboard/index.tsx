@@ -4,20 +4,40 @@ import {
   Ruler, 
   TrendingUp,
   CalendarDays,
-  AlertTriangle,
   Search,
   X,
   ChevronRight,
   Plus,
   Clock,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Button, Card, CardContent, CardHeader, CardTitle, Input } from "@/components/ui";
-import { useDashboardStats, useTodayMeasurements, useSearchInfants } from "@/hooks";
+import { useDashboardStats, useTodayMeasurements, useSearchInfants, useHospitalConfig } from "@/hooks";
 import { GradeBadge } from "@/components/common";
 import { gradeAll, formatAgeDays, formatCR, formatCVAI } from "@/lib/calculators";
 import { formatPhone, formatDate } from "@/lib/utils";
 import type { InfantSearchResult, MeasurementWithInfant } from "@/types";
+
+const WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+
+// 首页标题：医院名称 + 今天日期；未设置医院名称时引导去设置
+function PageHeader() {
+  const { data: config } = useHospitalConfig();
+  const name = config?.hospitalName?.trim();
+  const now = new Date();
+  const today = `${now.getMonth() + 1}月${now.getDate()}日 ${WEEKDAYS[now.getDay()]}`;
+  return (
+    <div className="flex items-baseline gap-3">
+      <h1 className="text-2xl font-semibold text-slate-900">{name || "婴儿头型测量系统"}</h1>
+      <span className="text-sm text-slate-500">{today}</span>
+      {!name && (
+        <Link to="/settings" className="ml-auto text-sm text-indigo-600 hover:text-indigo-700">
+          设置医院名称 →
+        </Link>
+      )}
+    </div>
+  );
+}
 
 interface StatCardProps {
   title: string;
@@ -299,6 +319,8 @@ export function DashboardPage() {
 
   return (
     <div className="flex flex-col gap-6 p-6 h-full">
+      <PageHeader />
+
       {/* 搜索栏 */}
       <div className="flex items-center gap-4">
         <div className="relative flex-1" ref={searchBoxRef}>
@@ -365,13 +387,6 @@ export function DashboardPage() {
           value={stats?.totalInfants ?? 0}
           description="已建档宝宝"
           icon={<Baby className="h-4 w-4 text-green-500" />}
-          isLoading={isLoading}
-        />
-        <StatCard
-          title="需关注"
-          value={`${stats?.abnormalInfants ?? 0} 位`}
-          description={`最近一次测量异常 · 共 ${stats?.measuredInfants ?? 0} 位`}
-          icon={<AlertTriangle className="h-4 w-4 text-amber-500" />}
           isLoading={isLoading}
         />
       </div>
