@@ -241,11 +241,11 @@ export function HeadCircumferenceChart({
         />
       ))}
 
-      {/* 宝宝测量值：独立数据系列 */}
+      {/* 宝宝测量值：独立数据系列；单调平滑连线（经过每个测量点，两点之间不会凸出或回落） */}
       <Line
         data={babyData}
         dataKey="babyHC"
-        type="linear"
+        type="monotone"
         stroke={BABY_COLOR}
         strokeWidth={2.5}
         dot={{ r: 4.5, fill: BABY_COLOR, strokeWidth: 2, stroke: "#fff" }}
