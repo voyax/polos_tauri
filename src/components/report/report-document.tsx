@@ -1,5 +1,6 @@
 // 小儿头型测量报告（纯展示组件，屏幕预览与打印共用）
 // 第 1 页：按《2D测量报告模板》排版；第 2 页：头围生长曲线 + 历次测量记录
+// 关闭「头围测量」时（包括重打历史记录）不输出头围数值和生长曲线；未测头围的记录同样省略。
 
 import { useMemo } from "react";
 import { format } from "date-fns";
@@ -13,12 +14,15 @@ import {
   formatGestationalAge,
   calculateActualAgeDays,
   shouldUseCorrectedAge,
-  daysToMonths,
+  visibleHeadCircumference,
+  headCircumferenceBand,
+  headCircumferenceChartPoints,
+  formatHeadCircumference,
   CR_ASSESSMENT_OPTIONS,
   CVAI_ASSESSMENT_OPTIONS,
   REFERENCE_TABLE,
 } from "@/lib/calculators";
-import { getPercentileBand, HC_STANDARD_LABEL } from "@/lib/data/hc-percentiles";
+import { HC_STANDARD_LABEL } from "@/lib/data/hc-percentiles";
 import { parseDbDate } from "@/lib/utils";
 import { DEFAULT_REPORT_TITLE, type Infant, type Measurement, type SuggestionKey } from "@/types";
 import "./report.css";
@@ -32,6 +36,8 @@ export interface ReportDocumentProps {
   hospitalName?: string;
   reportTitle?: string;
   logoPath?: string;
+  /** 是否开启头围测量（取当前设置，而不是记录保存时的设置）；默认开启 */
+  showHeadCircumference?: boolean;
 }
 
 /** 生长曲线的固定尺寸（打印时不能依赖容器测量） */
@@ -52,6 +58,7 @@ export function ReportDocument({
   hospitalName,
   reportTitle,
   logoPath,
+  showHeadCircumference = true,
 }: ReportDocumentProps) {
   const title = reportTitle?.trim() || DEFAULT_REPORT_TITLE;
 
@@ -82,6 +89,7 @@ export function ReportDocument({
           hospitalName={hospitalName}
           title={title}
           logoPath={logoPath}
+          showHeadCircumference={showHeadCircumference}
         />
       </section>
     </div>
@@ -352,6 +360,7 @@ function ReportPage2({
   hospitalName,
   title,
   logoPath,
+  showHeadCircumference,
 }: {
   infant: Infant;
   measurement: Measurement;
@@ -359,15 +368,18 @@ function ReportPage2({
   hospitalName?: string;
   title: string;
   logoPath?: string;
+  showHeadCircumference: boolean;
 }) {
   const genderLabel = infant.gender === "male" ? "男" : "女";
-  const band = getPercentileBand(
-    measurement.headCircumference / 10,
-    daysToMonths(measurement.correctedAgeDays),
-    infant.gender
-  );
+  // 本次头围：关闭头围测量或本次未测时为 null，不输出「本次头围」一行
+  const currentHC = visibleHeadCircumference(measurement, showHeadCircumference);
+  const band = headCircumferenceBand(currentHC, measurement.correctedAgeDays, infant.gender);
   const corrected = shouldUseCorrectedAge(infant.birthDate, infant.gestationalDays, measurement.measureDate);
   const rows = history.slice(-HISTORY_LIMIT).reverse();
+  // 生长曲线：报告范围内至少有一个可画的头围测量点才输出
+  const showChart = headCircumferenceChartPoints(history, showHeadCircumference).length > 0;
+  // 历史表的头围两列：表中至少有一条已测记录才输出
+  const showHCColumns = rows.some((m) => visibleHeadCircumference(m, showHeadCircumference) !== null);
   // 早产儿 24 月后改用实际月龄：历史表中可能同时有矫正与未矫正的记录
   const rowCorrected = rows.map((m) => shouldUseCorrectedAge(infant.birthDate, infant.gestationalDays, m.measureDate));
   const ageHeader = rowCorrected.every(Boolean)
@@ -379,7 +391,9 @@ function ReportPage2({
   return (
     <div className="report-page">
       <Header hospitalName={hospitalName} logoPath={logoPath} />
-      <div className="report-subtitle">{title} · 头围生长曲线</div>
+      <div className="report-subtitle">
+        {title} · {showChart ? "头围生长曲线" : "历次测量记录"}
+      </div>
       <div className="report-meta">
         <span>
           姓名：{infant.name}　性别：{genderLabel}　出生日期：{dateCN(infant.birthDate)}
@@ -387,32 +401,36 @@ function ReportPage2({
         <span>检查日期：{dateCN(measurement.measureDate)}</span>
       </div>
 
-      <div className="report-box">
-        <div className="report-box-title">
-          {genderLabel}童头围生长曲线（{HC_STANDARD_LABEL} 0～3岁{genderLabel}童年龄别头围百分位数）
-        </div>
-        <div className="report-chart">
-          <HeadCircumferenceChart
-            measurements={history}
-            gender={infant.gender}
-            width={REPORT_CHART_WIDTH}
-            height={REPORT_CHART_HEIGHT}
-            animate={false}
-          />
-        </div>
-        <div className="report-chart-summary">
-          本次头围 <b>{measurement.headCircumference.toFixed(1)} mm</b>，{corrected ? "矫正月龄" : "月龄"}{" "}
-          {formatAgeDays(measurement.correctedAgeDays)}
-          {band ? (
-            <>
-              ，位于 <b>{band.range}</b>，评价为「<b>{band.level}</b>」。
-            </>
-          ) : (
-            "，超出 0～3 岁参考范围。"
+      {showChart && (
+        <div className="report-box">
+          <div className="report-box-title">
+            {genderLabel}童头围生长曲线（{HC_STANDARD_LABEL} 0～3岁{genderLabel}童年龄别头围百分位数）
+          </div>
+          <div className="report-chart">
+            <HeadCircumferenceChart
+              measurements={history}
+              gender={infant.gender}
+              width={REPORT_CHART_WIDTH}
+              height={REPORT_CHART_HEIGHT}
+              animate={false}
+            />
+          </div>
+          {currentHC !== null && (
+            <div className="report-chart-summary">
+              本次头围 <b>{currentHC.toFixed(1)} mm</b>，{corrected ? "矫正月龄" : "月龄"}{" "}
+              {formatAgeDays(measurement.correctedAgeDays)}
+              {band ? (
+                <>
+                  ，位于 <b>{band.range}</b>，评价为「<b>{band.level}</b>」。
+                </>
+              ) : (
+                "，超出 0～3 岁参考范围。"
+              )}
+              <span className="muted">（≥P97 上；P75～P97 中上；P25～P75 中；P3～P25 中下；&lt;P3 下）</span>
+            </div>
           )}
-          <span className="muted">（≥P97 上；P75～P97 中上；P25～P75 中；P3～P25 中下；&lt;P3 下）</span>
         </div>
-      </div>
+      )}
 
       <div className="report-box">
         <div className="report-box-title">历次测量记录</div>
@@ -423,14 +441,19 @@ function ReportPage2({
               <th>{ageHeader}</th>
               <th>CR(%)</th>
               <th>CVAI(%)</th>
-              <th>头围(mm)</th>
-              <th>头围评价</th>
+              {showHCColumns && (
+                <>
+                  <th>头围(mm)</th>
+                  <th>头围评价</th>
+                </>
+              )}
             </tr>
           </thead>
           <tbody>
             {rows.map((m, i) => {
               const g = gradeAll(m);
-              const b = getPercentileBand(m.headCircumference / 10, daysToMonths(m.correctedAgeDays), infant.gender);
+              const hc = visibleHeadCircumference(m, showHeadCircumference);
+              const b = headCircumferenceBand(hc, m.correctedAgeDays, infant.gender);
               return (
                 <tr key={m.id} className={m.id === measurement.id ? "current" : undefined}>
                   <td>
@@ -447,8 +470,12 @@ function ReportPage2({
                   <td>
                     {formatCVAI(m.cvai)} {g.cvai.name}
                   </td>
-                  <td>{m.headCircumference.toFixed(1)}</td>
-                  <td>{b ? b.level : "—"}</td>
+                  {showHCColumns && (
+                    <>
+                      <td>{formatHeadCircumference(hc)}</td>
+                      <td>{b ? b.level : "—"}</td>
+                    </>
+                  )}
                 </tr>
               );
             })}

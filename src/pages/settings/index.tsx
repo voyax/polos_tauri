@@ -31,14 +31,18 @@ export function SettingsPage() {
     },
   });
 
-  // 加载现有配置
+  // 加载现有配置（只跟随这三项的已保存值：切换头围测量开关会重新读取配置，不应清掉尚未保存的输入）
+  const savedName = config?.hospitalName;
+  const savedTitle = config?.reportTitle;
+  const savedLogo = config?.logoPath;
+  const configLoaded = !!config;
   useEffect(() => {
-    if (config) {
-      setHospitalName(config.hospitalName || "");
-      setReportTitle(config.reportTitle || DEFAULT_REPORT_TITLE);
-      setLogoPath(config.logoPath || null);
+    if (configLoaded) {
+      setHospitalName(savedName || "");
+      setReportTitle(savedTitle || DEFAULT_REPORT_TITLE);
+      setLogoPath(savedLogo || null);
     }
-  }, [config]);
+  }, [configLoaded, savedName, savedTitle, savedLogo]);
 
   const handleLogoSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -222,6 +226,16 @@ export function SettingsPage() {
         </CardContent>
       </Card>
 
+      {/* 测量项目 */}
+      <Card className="mt-6">
+        <CardHeader>
+          <CardTitle className="text-base">测量项目</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {config && <HeadCircumferenceSetting enabled={config.headCircumferenceEnabled} />}
+        </CardContent>
+      </Card>
+
       {/* 数据统计 */}
       <Card className="mt-6">
         <CardHeader>
@@ -247,6 +261,56 @@ export function SettingsPage() {
           </div>
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+// 头围测量开关：切换后立即保存，不经过「保存设置」按钮
+function HeadCircumferenceSetting({ enabled }: { enabled: boolean }) {
+  const queryClient = useQueryClient();
+  const [error, setError] = useState<string | null>(null);
+
+  const mutation = useMutation({
+    mutationFn: (next: boolean) => updateHospitalConfig({ headCircumferenceEnabled: next }),
+    onMutate: () => setError(null),
+    // 等配置重新读取完成后才结束，期间开关保持禁用，显示的始终是已保存的状态
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["hospitalConfig"] }),
+    onError: (e) => {
+      console.error("保存头围测量设置失败:", e);
+      setError(`保存失败：${e instanceof Error ? e.message : String(e)}`);
+    },
+  });
+
+  return (
+    <div className="flex items-start justify-between gap-4">
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-slate-700">头围测量</p>
+        <p className="text-xs text-slate-400 mt-1">
+          关闭后，录入、首页、档案和新生成的报告（包括重打历史记录）不再显示头围数值和头围生长曲线，
+          新建记录不录入头围，导出的表格不含头围列。已有数据会保留，重新开启即可查看。切换后立即生效。
+        </p>
+        {error && <p className="text-xs text-red-600 mt-2 break-all">{error}</p>}
+      </div>
+      <div className="flex items-center gap-2 shrink-0">
+        <span className="text-xs text-slate-500">{enabled ? "已开启" : "已关闭"}</span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={enabled}
+          aria-label="头围测量"
+          disabled={mutation.isPending}
+          onClick={() => mutation.mutate(!enabled)}
+          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:opacity-60 ${
+            enabled ? "bg-indigo-600" : "bg-slate-300"
+          }`}
+        >
+          <span
+            className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+              enabled ? "translate-x-[22px]" : "translate-x-0.5"
+            }`}
+          />
+        </button>
+      </div>
     </div>
   );
 }

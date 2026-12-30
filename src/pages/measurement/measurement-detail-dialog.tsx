@@ -11,15 +11,18 @@ import {
   formatMM,
   formatAgeDays,
   shouldUseCorrectedAge,
-  daysToMonths,
+  visibleHeadCircumference,
+  headCircumferenceBand,
+  HC_NOT_MEASURED,
 } from "@/lib/calculators";
-import { getPercentileBand } from "@/lib/data/hc-percentiles";
 import { formatDate } from "@/lib/utils";
 import { suggestionLabels, type Infant, type Measurement } from "@/types";
 
 interface Props {
   infant: Infant;
   measurement: Measurement;
+  /** 是否开启头围测量；关闭时不显示头围 */
+  showHeadCircumference: boolean;
   onClose: () => void;
   onEdit: () => void;
   onReport: () => void;
@@ -45,11 +48,19 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 const empty = <span className="text-slate-400 font-normal">—</span>;
 
-export function MeasurementDetailDialog({ infant, measurement: m, onClose, onEdit, onReport }: Props) {
+export function MeasurementDetailDialog({
+  infant,
+  measurement: m,
+  showHeadCircumference,
+  onClose,
+  onEdit,
+  onReport,
+}: Props) {
   useEscapeKey(true, onClose);
   const grades = gradeAll(m);
   const corrected = shouldUseCorrectedAge(infant.birthDate, infant.gestationalDays, m.measureDate);
-  const band = getPercentileBand(m.headCircumference / 10, daysToMonths(m.correctedAgeDays), infant.gender);
+  const hc = visibleHeadCircumference(m, showHeadCircumference);
+  const band = headCircumferenceBand(hc, m.correctedAgeDays, infant.gender);
   const suggestions = suggestionLabels(m.suggestions);
   const mm = (v: number) => <span className="tabular-nums">{formatMM(v)} mm</span>;
 
@@ -89,12 +100,20 @@ export function MeasurementDetailDialog({ infant, measurement: m, onClose, onEdi
                   <GradeBadge grade={grades.cvai} />
                 </div>
               </Field>
-              <Field label="头围 (mm)">
-                <span className="tabular-nums">{m.headCircumference.toFixed(1)}</span>
-                <span className="ml-2 text-xs font-normal text-slate-500">
-                  {band ? `${band.range}，${band.level}` : "超出 0～3 岁参考范围"}
-                </span>
-              </Field>
+              {showHeadCircumference && (
+                <Field label="头围 (mm)">
+                  {hc === null ? (
+                    <span className="text-slate-400 font-normal">{HC_NOT_MEASURED}</span>
+                  ) : (
+                    <>
+                      <span className="tabular-nums">{hc.toFixed(1)}</span>
+                      <span className="ml-2 text-xs font-normal text-slate-500">
+                        {band ? `${band.range}，${band.level}` : "超出 0～3 岁参考范围"}
+                      </span>
+                    </>
+                  )}
+                </Field>
+              )}
               <Field label={corrected ? "矫正月龄" : "月龄"}>{formatAgeDays(m.correctedAgeDays)}</Field>
               {m.otherHeadShape?.trim() && (
                 <div className="col-span-2">

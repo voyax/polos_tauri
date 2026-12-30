@@ -10,6 +10,7 @@ interface HospitalConfigRow {
   report_title: string | null;
   last_examiner: string | null;
   logo_path: string | null;
+  head_circumference_enabled: number | null;
   updated_at: string;
 }
 
@@ -21,6 +22,7 @@ function rowToConfig(row: HospitalConfigRow): HospitalConfig {
     reportTitle: row.report_title?.trim() || DEFAULT_REPORT_TITLE,
     lastExaminer: row.last_examiner ?? undefined,
     logoPath: row.logo_path ?? undefined,
+    headCircumferenceEnabled: row.head_circumference_enabled !== 0,
     updatedAt: row.updated_at,
   };
 }
@@ -41,6 +43,7 @@ export async function getHospitalConfig(): Promise<HospitalConfig> {
       id: 1,
       hospitalName: "",
       reportTitle: DEFAULT_REPORT_TITLE,
+      headCircumferenceEnabled: true,
       updatedAt: new Date().toISOString(),
     };
   }
@@ -56,13 +59,14 @@ export async function updateHospitalConfig(data: {
   reportTitle?: string;
   lastExaminer?: string;
   logoPath?: string | null;
+  headCircumferenceEnabled?: boolean;
 }): Promise<void> {
   const db = await getDatabase();
 
   const updates: string[] = [];
-  const values: (string | null)[] = [];
+  const values: (string | number | null)[] = [];
   let paramIndex = 1;
-  const set = (column: string, value: string | null) => {
+  const set = (column: string, value: string | number | null) => {
     updates.push(`${column} = $${paramIndex++}`);
     values.push(value);
   };
@@ -71,6 +75,9 @@ export async function updateHospitalConfig(data: {
   if (data.reportTitle !== undefined) set("report_title", data.reportTitle.trim() || DEFAULT_REPORT_TITLE);
   if (data.lastExaminer !== undefined) set("last_examiner", data.lastExaminer.trim() || null);
   if (data.logoPath !== undefined) set("logo_path", data.logoPath);
+  if (data.headCircumferenceEnabled !== undefined) {
+    set("head_circumference_enabled", data.headCircumferenceEnabled ? 1 : 0);
+  }
 
   if (updates.length === 0) return;
 

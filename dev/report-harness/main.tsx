@@ -95,14 +95,23 @@ function App() {
     return (
       <QueryClientProvider client={new QueryClient()}>
         <div id="card" style={{ padding: 24, background: "#f8fafc", width: 760 }}>
-          <MeasurementCard measurement={girlMeasurements[0]} infant={girl} onDetail={() => {}} onEdit={() => {}} onReport={() => {}} />
+          <MeasurementCard measurement={girlMeasurements[0]} infant={girl} showHeadCircumference onDetail={() => {}} onEdit={() => {}} onReport={() => {}} />
         </div>
       </QueryClientProvider>
     );
   }
   if (view === "detail") {
     const m = { ...girlMeasurements[0], otherHeadShape: "", remark: "家长反馈宝宝习惯向右侧睡" };
-    return <MeasurementDetailDialog infant={girl} measurement={m} onClose={() => {}} onEdit={() => {}} onReport={() => {}} />;
+    return (
+      <MeasurementDetailDialog
+        infant={girl}
+        measurement={m}
+        showHeadCircumference
+        onClose={() => {}}
+        onEdit={() => {}}
+        onReport={() => {}}
+      />
+    );
   }
   if (view === "boy") {
     return (
@@ -120,7 +129,7 @@ function App() {
       infant={girl}
       measurements={girlMeasurements}
       measurementId={3}
-      config={{ hospitalName: "测试医院（演示数据）", reportTitle: "小儿头型测量报告" }}
+      config={{ hospitalName: "测试医院（演示数据）", reportTitle: "小儿头型测量报告", headCircumferenceEnabled: true }}
       onClose={() => {}}
       onEdit={() => {}}
     />

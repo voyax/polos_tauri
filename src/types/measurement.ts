@@ -46,7 +46,7 @@ export interface Measurement {
   width: number;       // 最大横径 W (mm)
   diagonalA: number;   // 左眉右枕径 D1 (mm)
   diagonalB: number;   // 右眉左枕径 D2 (mm)
-  headCircumference: number; // 头围 (mm)
+  headCircumference: number | null; // 头围 (mm)；未测为 null（关闭「头围测量」后新建的记录）
 
   // 计算值
   cr: number;          // 颅骨指数 CR (%) = W / L × 100
@@ -69,7 +69,8 @@ export interface MeasurementFormData {
   width: number;
   diagonalA: number;
   diagonalB: number;
-  headCircumference: number;
+  /** 头围 (mm)。null：未测；undefined：不改动已保存的值（关闭「头围测量」时编辑旧记录） */
+  headCircumference?: number | null;
   remark?: string;
   suggestions: ReportSuggestions;
   otherHeadShape?: string;

@@ -18,7 +18,13 @@ import {
   CalendarPlus,
 } from "lucide-react";
 import { Button, Card, CardContent, CardHeader } from "@/components/ui";
-import { useInfant, useMeasurementsByInfant, useDeleteInfant, useDeleteMeasurement } from "@/hooks";
+import {
+  useInfant,
+  useMeasurementsByInfant,
+  useDeleteInfant,
+  useDeleteMeasurement,
+  useHospitalConfig,
+} from "@/hooks";
 import { GradeBadge } from "@/components/common";
 import { TrendCharts } from "@/components/charts";
 import { MeasurementReport } from "@/components/report";
@@ -31,6 +37,7 @@ import {
   calculateActualAgeDays,
   calculateCorrectedAgeDays,
   shouldUseCorrectedAge,
+  formatHeadCircumference,
 } from "@/lib/calculators";
 import { formatDate } from "@/lib/utils";
 import { NewMeasurementDialog } from "../measurement/new-measurement-dialog";
@@ -49,6 +56,9 @@ export function InfantDetailPanel({ infantId, onEdit, onDeleted }: Props) {
   const { data: infant, isLoading } = useInfant(infantId);
   const { data: measurements = [] } = useMeasurementsByInfant(infantId);
   const deleteMutation = useDeleteInfant();
+  // 头围测量开关：未读到设置前按关闭处理，避免闪现已隐藏的数据
+  const { data: config } = useHospitalConfig();
+  const showHeadCircumference = config?.headCircumferenceEnabled === true;
   
   const [showMeasurementDialog, setShowMeasurementDialog] = useState(false);
   const [editMeasurementId, setEditMeasurementId] = useState<number | null>(null);
@@ -241,12 +251,17 @@ export function InfantDetailPanel({ infantId, onEdit, onDeleted }: Props) {
             <MeasurementList 
               measurements={measurements} 
               infant={infant}
+              showHeadCircumference={showHeadCircumference}
               onDetail={(id) => setDetailMeasurementId(id)}
               onEdit={(id) => setEditMeasurementId(id)}
               onReport={(id) => setReportMeasurementId(id)}
             />
           ) : (
-            <TrendCharts measurements={measurements} gender={infant.gender} />
+            <TrendCharts
+              measurements={measurements}
+              gender={infant.gender}
+              showHeadCircumference={showHeadCircumference}
+            />
           )}
         </CardContent>
       </Card>
@@ -265,6 +280,7 @@ export function InfantDetailPanel({ infantId, onEdit, onDeleted }: Props) {
         <MeasurementDetailDialog
           infant={infant}
           measurement={detailMeasurement}
+          showHeadCircumference={showHeadCircumference}
           onClose={() => setDetailMeasurementId(null)}
           onEdit={() => setEditMeasurementId(detailMeasurement.id)}
           onReport={() => {
@@ -324,12 +340,14 @@ function InfoItem({
 function MeasurementList({ 
   measurements,
   infant,
+  showHeadCircumference,
   onDetail,
   onEdit,
   onReport,
 }: { 
   measurements: Measurement[];
   infant: Infant;
+  showHeadCircumference: boolean;
   onDetail: (id: number) => void;
   onEdit: (id: number) => void;
   onReport: (id: number) => void;
@@ -350,6 +368,7 @@ function MeasurementList({
           key={m.id} 
           measurement={m} 
           infant={infant}
+          showHeadCircumference={showHeadCircumference}
           onDetail={() => onDetail(m.id)}
           onEdit={() => onEdit(m.id)}
           onReport={() => onReport(m.id)}
@@ -365,12 +384,15 @@ const actionClass = "h-7 gap-1 px-2 text-xs font-normal text-slate-600 [&_svg]:s
 export function MeasurementCard({ 
   measurement, 
   infant,
+  showHeadCircumference,
   onDetail,
   onEdit,
   onReport,
 }: { 
   measurement: Measurement;
   infant: Infant;
+  /** 是否开启头围测量；关闭时不显示头围一栏 */
+  showHeadCircumference: boolean;
   onDetail: () => void;
   onEdit: () => void;
   onReport: () => void;
@@ -423,7 +445,7 @@ export function MeasurementCard({
       </div>
 
       {/* 指标数据 */}
-      <div className="grid grid-cols-4 gap-4">
+      <div className={`grid gap-4 ${showHeadCircumference ? "grid-cols-4" : "grid-cols-3"}`}>
         <div>
           <p className="text-xs text-slate-500 mb-1">颅骨指数 CR(%)</p>
           <div className="flex items-center gap-2">
@@ -438,12 +460,16 @@ export function MeasurementCard({
             <GradeBadge grade={grades.cvai} />
           </div>
         </div>
-        <div>
-          <p className="text-xs text-slate-500 mb-1">头围 (mm)</p>
-          <span className="text-sm font-medium text-slate-700">
-            {m.headCircumference.toFixed(1)}
-          </span>
-        </div>
+        {showHeadCircumference && (
+          <div>
+            <p className="text-xs text-slate-500 mb-1">头围 (mm)</p>
+            <span
+              className={`text-sm font-medium ${m.headCircumference === null ? "text-slate-400" : "text-slate-700"}`}
+            >
+              {formatHeadCircumference(m.headCircumference)}
+            </span>
+          </div>
+        )}
         <div>
           <p className="text-xs text-slate-500 mb-1">
             {shouldUseCorrectedAge(infant.birthDate, infant.gestationalDays, m.measureDate) ? "矫正月龄" : "月龄"}

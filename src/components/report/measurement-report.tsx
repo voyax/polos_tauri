@@ -18,7 +18,8 @@ export interface MeasurementReportViewProps {
   infant: Infant;
   measurements: Measurement[];
   measurementId: number;
-  config?: Pick<HospitalConfig, "hospitalName" | "reportTitle" | "logoPath">;
+  /** 未读到设置前不输出头围（headCircumferenceEnabled 以当前设置为准，重打历史记录也一样） */
+  config?: Pick<HospitalConfig, "hospitalName" | "reportTitle" | "logoPath" | "headCircumferenceEnabled">;
   onClose?: () => void;
   /** 打开测量编辑（建议、检测人员等报告字段） */
   onEdit?: () => void;
@@ -68,6 +69,7 @@ export function MeasurementReportView({
       hospitalName={config?.hospitalName}
       reportTitle={config?.reportTitle}
       logoPath={config?.logoPath}
+      showHeadCircumference={config?.headCircumferenceEnabled === true}
     />
   ) : null;
 
