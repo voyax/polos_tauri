@@ -10,6 +10,8 @@ export interface HospitalConfig {
   /** 最近一次使用的检测人员 */
   lastExaminer?: string;
   logoPath?: string;
+  /** 是否开启头围测量（默认开启）。关闭后隐藏头围录入、显示和生长曲线，已有数据保留 */
+  headCircumferenceEnabled: boolean;
   updatedAt: string;
 }
 
