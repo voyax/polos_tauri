@@ -20,6 +20,8 @@ tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# 升级前备份与校验数据库（tauri-plugin-sql 已依赖同一版本，这里只是直接使用它）
+sqlx = { version = "0.8.6", default-features = false, features = ["sqlite", "runtime-tokio"] }
 
 # 启动失败时的原生错误提示框（tauri-plugin-dialog 已依赖同一版本）
 [target.'cfg(windows)'.dependencies]
