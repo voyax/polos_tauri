@@ -1,20 +1,28 @@
 // 数据导出：婴儿档案 + 测量记录 → Excel（.xlsx）
 // 表格内容（buildExportSheets）为纯函数，便于测试；读写数据库/文件在 exportAllData 中。
+// 头围：关闭「头围测量」时不导出头围相关的三列；开启时未测的记录对应单元格留空。
 
 import { format } from "date-fns";
 import {
   calculateActualAgeDays,
-  daysToMonths,
   formatAgeDays,
   formatGestationalAge,
   gradeAll,
+  headCircumferenceBand,
   isPreterm,
   shouldUseCorrectedAge,
 } from "@/lib/calculators";
-import { getPercentileBand } from "@/lib/data/hc-percentiles";
 import { parseDbDate } from "@/lib/utils";
 import { GENDER_LABELS, suggestionLabels, type Infant, type Measurement } from "@/types";
 import { buildXlsx, type CellValue, type SheetData } from "./xlsx";
+
+/** 头围相关的列（关闭「头围测量」时不导出） */
+const HC_HEADERS = new Set(["头围(mm)", "头围百分位", "头围评价"]);
+
+export interface ExportOptions {
+  /** 是否导出头围相关列（头围、头围百分位、头围评价）；默认导出 */
+  headCircumference?: boolean;
+}
 
 /** 1 位小数的数值（Excel 中仍是数字，可排序、计算） */
 const num1 = (v: number | null | undefined): number | null =>
@@ -27,7 +35,12 @@ function localDateTime(value: string | undefined): string {
   return Number.isNaN(d.getTime()) ? value : format(d, "yyyy-MM-dd HH:mm");
 }
 
-export function buildExportSheets(infants: Infant[], measurements: Measurement[]): SheetData[] {
+export function buildExportSheets(
+  infants: Infant[],
+  measurements: Measurement[],
+  options: ExportOptions = {}
+): SheetData[] {
+  const withHC = options.headCircumference !== false;
   const byInfant = new Map<number, Measurement[]>();
   for (const m of measurements) {
     const list = byInfant.get(m.infantId) ?? [];
@@ -114,9 +127,8 @@ export function buildExportSheets(infants: Infant[], measurements: Measurement[]
         ? shouldUseCorrectedAge(infant.birthDate, infant.gestationalDays, m.measureDate)
         : false;
       const actualDays = infant ? calculateActualAgeDays(infant.birthDate, m.measureDate) : null;
-      const band = infant
-        ? getPercentileBand(m.headCircumference / 10, daysToMonths(m.correctedAgeDays), infant.gender)
-        : null;
+      // 未测头围：头围、百分位、评价三格均留空
+      const band = infant ? headCircumferenceBand(m.headCircumference, m.correctedAgeDays, infant.gender) : null;
       return [
         m.infantId,
         infant?.name ?? "",
@@ -146,6 +158,12 @@ export function buildExportSheets(infants: Infant[], measurements: Measurement[]
     }),
   };
 
+  if (!withHC) {
+    const keep = measurementSheet.columns.map((c) => !HC_HEADERS.has(c.header));
+    measurementSheet.columns = measurementSheet.columns.filter((_, i) => keep[i]);
+    measurementSheet.rows = measurementSheet.rows.map((row) => row.filter((_, i) => keep[i]));
+  }
+
   return [infantSheet, measurementSheet];
 }
 
@@ -154,8 +172,12 @@ export function defaultExportFileName(now = new Date()): string {
   return `头型测量数据_${format(now, "yyyyMMdd")}.xlsx`;
 }
 
-export function buildExportFile(infants: Infant[], measurements: Measurement[]): Uint8Array {
-  return buildXlsx(buildExportSheets(infants, measurements));
+export function buildExportFile(
+  infants: Infant[],
+  measurements: Measurement[],
+  options: ExportOptions = {}
+): Uint8Array {
+  return buildXlsx(buildExportSheets(infants, measurements, options));
 }
 
 export type ExportResult =
@@ -167,13 +189,14 @@ export type ExportResult =
  * 桌面端用系统「另存为」对话框；浏览器环境（开发预览）直接下载。
  */
 export async function exportAllData(): Promise<ExportResult> {
-  const { getAllInfants, getAllMeasurements } = await import("@/lib/database");
+  const { getAllInfants, getAllMeasurements, getHospitalConfig } = await import("@/lib/database");
+  const { headCircumferenceEnabled } = await getHospitalConfig();
   // 先读测量记录再读档案，并只导出档案中存在的婴儿的记录，避免导出过程中新增/删除数据导致两张表对不上
   const allMeasurements = await getAllMeasurements();
   const infants = await getAllInfants();
   const ids = new Set(infants.map((i) => i.id));
   const measurements = allMeasurements.filter((m) => ids.has(m.infantId));
-  const bytes = buildExportFile(infants, measurements);
+  const bytes = buildExportFile(infants, measurements, { headCircumference: headCircumferenceEnabled });
   const fileName = defaultExportFileName();
   const counts = { infants: infants.length, measurements: measurements.length };
 

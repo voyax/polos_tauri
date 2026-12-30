@@ -26,13 +26,14 @@ import {
   type HCGender,
   type PercentileKey,
 } from "@/lib/data/hc-percentiles";
-import { daysToMonths, formatAgeDays } from "@/lib/calculators";
+import { daysToMonths, formatAgeDays, isValidMeasurementValue } from "@/lib/calculators";
 
 export interface HCPoint {
   id: number;
   measureDate: string;
   correctedAgeDays: number;
-  headCircumference: number;
+  /** 头围 (mm)；未测（null）的记录不画点 */
+  headCircumference: number | null;
 }
 
 interface Props {
@@ -74,7 +75,7 @@ export function HeadCircumferenceChart({
   animate = true,
   showLegend = true,
 }: Props) {
-  // 宝宝测量点：按日期升序，横坐标为精确矫正月龄
+  // 宝宝测量点：按日期升序，横坐标为精确矫正月龄；未测头围的记录不画点（序号仍按全部测量计）
   const babyData = useMemo(
     () =>
       [...measurements]
@@ -87,7 +88,9 @@ export function HeadCircumferenceChart({
           ageLabel: formatAgeDays(m.correctedAgeDays),
           measureDate: m.measureDate,
         }))
-        .filter((d) => d.month <= HC_MAX_MONTH),
+        .filter(
+          (d): d is typeof d & { babyHC: number } => isValidMeasurementValue(d.babyHC) && d.month <= HC_MAX_MONTH
+        ),
     [measurements]
   );
 

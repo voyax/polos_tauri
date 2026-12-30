@@ -14,7 +14,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Button, Card, CardContent, CardHeader, CardTitle, Input } from "@/components/ui";
 import { useDashboardStats, useTodayMeasurements, useSearchInfants, useHospitalConfig } from "@/hooks";
 import { GradeBadge } from "@/components/common";
-import { gradeAll, formatAgeDays, formatCR, formatCVAI } from "@/lib/calculators";
+import { gradeAll, formatAgeDays, formatCR, formatCVAI, formatHeadCircumference } from "@/lib/calculators";
 import { formatPhone, formatDate } from "@/lib/utils";
 import type { InfantSearchResult, MeasurementWithInfant } from "@/types";
 
@@ -158,6 +158,12 @@ function TodayRecordsTable() {
   const [page, setPage] = useState(1);
   const { data, isLoading } = useTodayMeasurements(page);
   const navigate = useNavigate();
+  // 头围测量开关：关闭（或尚未读到设置）时不显示头围一列
+  const { data: config } = useHospitalConfig();
+  const showHeadCircumference = config?.headCircumferenceEnabled === true;
+  const gridCols = showHeadCircumference
+    ? "grid-cols-[1.2fr_1.5fr_1.5fr_1fr_2.2fr_2.2fr]"
+    : "grid-cols-[1.2fr_1.5fr_1.5fr_2.2fr_2.2fr]";
 
   const handleRowClick = (record: MeasurementWithInfant) => {
     navigate(`/infant/${record.infantId}`);
@@ -185,11 +191,11 @@ function TodayRecordsTable() {
     <div className="flex flex-col h-full">
       {/* 表头 */}
       {/* 表头 */}
-      <div className="grid grid-cols-[1.2fr_1.5fr_1.5fr_1fr_2.2fr_2.2fr] gap-4 px-4 py-2 bg-slate-50 text-sm font-medium text-slate-500 border-b">
+      <div className={`grid ${gridCols} gap-4 px-4 py-2 bg-slate-50 text-sm font-medium text-slate-500 border-b`}>
         <div>录入时间</div>
         <div>姓名</div>
         <div>月龄</div>
-        <div>头围(mm)</div>
+        {showHeadCircumference && <div>头围(mm)</div>}
         <div>CR(%)</div>
         <div>CVAI(%)</div>
       </div>
@@ -201,7 +207,7 @@ function TodayRecordsTable() {
           return (
             <button
               key={record.id}
-              className="w-full grid grid-cols-[1.2fr_1.5fr_1.5fr_1fr_2.2fr_2.2fr] gap-4 px-4 py-3 hover:bg-slate-50 transition-colors text-left border-b border-slate-100 items-center"
+              className={`w-full grid ${gridCols} gap-4 px-4 py-3 hover:bg-slate-50 transition-colors text-left border-b border-slate-100 items-center`}
               onClick={() => handleRowClick(record)}
             >
               <div className="flex items-center gap-2 text-sm text-slate-600">
@@ -214,9 +220,15 @@ function TodayRecordsTable() {
               <div className="text-sm text-slate-600 truncate">
                 {formatAgeDays(record.correctedAgeDays)}
               </div>
-              <div className="text-sm text-slate-600 font-medium tabular-nums">
-                {record.headCircumference.toFixed(1)}
-              </div>
+              {showHeadCircumference && (
+                <div
+                  className={`text-sm font-medium tabular-nums ${
+                    record.headCircumference === null ? "text-slate-400" : "text-slate-600"
+                  }`}
+                >
+                  {formatHeadCircumference(record.headCircumference)}
+                </div>
+              )}
               <div className="flex items-center gap-2">
                 <span className="text-sm font-medium text-slate-900 tabular-nums">{formatCR(record.cr)}</span>
                 <GradeBadge grade={grades.cr} className="scale-90 origin-left" />

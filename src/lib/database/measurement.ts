@@ -15,7 +15,7 @@ export interface MeasurementRow {
   width: number;
   diagonal_a: number;
   diagonal_b: number;
-  head_circumference: number;
+  head_circumference: number | null;
   cr: number;
   diff: number; // 旧字段，已不再使用
   cvai: number;
@@ -67,7 +67,7 @@ export function rowToMeasurement(row: MeasurementRow): Measurement {
     width: row.width,
     diagonalA: row.diagonal_a,
     diagonalB: row.diagonal_b,
-    headCircumference: row.head_circumference,
+    headCircumference: row.head_circumference ?? null,
     cr: row.cr,
     cvai: row.cvai,
     correctedAgeDays: row.corrected_age_days,
@@ -91,7 +91,8 @@ export interface MeasurementWriteData {
   width: number;
   diagonalA: number;
   diagonalB: number;
-  headCircumference: number;
+  /** 头围 (mm)。新建时 null / 不传 = 未测；更新时不传 = 保留原值，null = 清空 */
+  headCircumference?: number | null;
   cr: number;
   cvai: number;
   correctedAgeDays: number;
@@ -122,7 +123,7 @@ export async function createMeasurement(
       data.width,
       data.diagonalA,
       data.diagonalB,
-      data.headCircumference,
+      data.headCircumference ?? null,
       data.cr,
       // diff 列为旧版本遗留（NOT NULL），仅保存斜径差原值，不再参与评估
       Math.abs(data.diagonalA - data.diagonalB),

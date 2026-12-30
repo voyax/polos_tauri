@@ -9,7 +9,7 @@ import {
   deleteMeasurement,
   updateHospitalConfig,
 } from "@/lib/database";
-import { calculateHeadIndices, calculateCorrectedAgeDays } from "@/lib/calculators";
+import { calculateHeadIndices, calculateCorrectedAgeDays, validateMeasurementValues } from "@/lib/calculators";
 import type { MeasurementFormData, Infant } from "@/types";
 import { dashboardKeys } from "./use-dashboard";
 import { hospitalConfigKey } from "./use-config";
@@ -25,6 +25,8 @@ export const measurementKeys = {
 
 /** 表单数据 → 数据库写入数据（统一计算指标和矫正天龄） */
 function toWriteData(infant: Infant, data: MeasurementFormData) {
+  const problem = validateMeasurementValues(data);
+  if (problem) throw new Error(problem);
   const indices = calculateHeadIndices(data);
   return {
     measureDate: data.measureDate,
@@ -32,6 +34,7 @@ function toWriteData(infant: Infant, data: MeasurementFormData) {
     width: data.width,
     diagonalA: data.diagonalA,
     diagonalB: data.diagonalB,
+    // undefined：新建时存为未测，更新时保留数据库中的原值
     headCircumference: data.headCircumference,
     cr: indices.cr,
     cvai: indices.cvai,

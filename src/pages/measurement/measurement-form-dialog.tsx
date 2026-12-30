@@ -1,11 +1,11 @@
 // 测量记录表单（新建 / 编辑共用）
 // 径线与头围单位均为 mm（1 位小数）
+// 校验规则与头围是否录入的判断见 measurement-form-schema.ts
 
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { useEffect, useMemo, useState } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { format, parseISO } from "date-fns";
 import { X, AlertCircle } from "lucide-react";
 import { Button, Card, Input, DatePicker } from "@/components/ui";
@@ -26,72 +26,16 @@ import {
 } from "@/lib/calculators";
 import { GradeBadge } from "@/components/common";
 import { SUGGESTION_OPTIONS, type Infant, type MeasurementFormData, type SuggestionKey } from "@/types";
-
-// 合理范围（用于输入校验）
-export const LENGTH_RANGE_MM = { min: 80, max: 250 };
-export const HC_RANGE_MM = { min: 250, max: 600 };
-
-// 数值输入以字符串保存在表单中，便于按尺规读数格式显示一位小数（如 157.0）
-const numberField = (label: string, range: { min: number; max: number }, unit: string) =>
-  z
-    .string()
-    .trim()
-    .min(1, `请输入${label}`)
-    .refine((v) => Number.isFinite(Number(v)), "请输入数字")
-    .refine(
-      (v) => Number(v) >= range.min && Number(v) <= range.max,
-      `${label}应在 ${range.min}～${range.max} ${unit} 之间`
-    );
-const lengthField = (label: string) => numberField(label, LENGTH_RANGE_MM, "mm");
-
-/** 表单字符串 → 数值（非法时为 NaN） */
-const num = (v: string | undefined) => (v === undefined || v.trim() === "" ? NaN : Number(v));
-/** 数值 → 一位小数字符串 */
-const fixed1 = (v: number) => v.toFixed(1);
-
-function buildSchema(birthDate: string) {
-  return z
-    .object({
-      measureDate: z.string().min(1, "请选择测量日期"),
-      width: lengthField("最大横径W"),
-      length: lengthField("最大前后径L"),
-      diagonalA: lengthField("左眉右枕径D1"),
-      diagonalB: lengthField("右眉左枕径D2"),
-      headCircumference: numberField("头围", HC_RANGE_MM, "mm"),
-      suggestionItems: z.array(z.string()),
-      // 仅在勾选「N个月后复查」时校验（取消勾选后残留的值不应阻止保存）
-      recheckMonths: z.number().optional(),
-      suggestionOther: z.string().optional(),
-      otherHeadShape: z.string().optional(),
-      examiner: z.string().optional(),
-      remark: z.string().optional(),
-    })
-    .superRefine((v, ctx) => {
-      if (num(v.width) > num(v.length)) {
-        ctx.addIssue({ code: "custom", path: ["width"], message: "最大横径W 不应大于最大前后径L" });
-      }
-      const birth = birthDate.slice(0, 10);
-      const today = format(new Date(), "yyyy-MM-dd");
-      if (v.measureDate && v.measureDate < birth) {
-        ctx.addIssue({ code: "custom", path: ["measureDate"], message: "测量日期不能早于出生日期" });
-      }
-      if (v.measureDate && v.measureDate > today) {
-        ctx.addIssue({ code: "custom", path: ["measureDate"], message: "测量日期不能晚于今天" });
-      }
-      if (v.suggestionItems.includes("recheck")) {
-        const n = v.recheckMonths;
-        if (n === undefined || Number.isNaN(n)) {
-          ctx.addIssue({ code: "custom", path: ["recheckMonths"], message: "请填写复查月数" });
-        } else if (!Number.isInteger(n) || n < 1 || n > 36) {
-          ctx.addIssue({ code: "custom", path: ["recheckMonths"], message: "请输入 1～36 的整数" });
-        }
-      }
-    });
-}
-
-type FormValues = z.infer<ReturnType<typeof buildSchema>>;
-
-const round1 = (v: number) => Math.round(v * 10) / 10;
+import {
+  buildSchema,
+  fixed1,
+  headCircumferenceMode,
+  headCircumferenceToSave,
+  num,
+  round1,
+  type FormValues,
+  type HeadCircumferenceMode,
+} from "./measurement-form-schema";
 
 const emptyValues = (examiner = ""): FormValues => ({
   measureDate: format(new Date(), "yyyy-MM-dd"),
@@ -108,7 +52,7 @@ const emptyValues = (examiner = ""): FormValues => ({
   remark: "",
 });
 
-function toFormData(v: FormValues): MeasurementFormData {
+function toFormData(v: FormValues, hcMode: HeadCircumferenceMode): MeasurementFormData {
   const items = v.suggestionItems as SuggestionKey[];
   return {
     measureDate: v.measureDate,
@@ -116,7 +60,7 @@ function toFormData(v: FormValues): MeasurementFormData {
     length: round1(num(v.length)),
     diagonalA: round1(num(v.diagonalA)),
     diagonalB: round1(num(v.diagonalB)),
-    headCircumference: round1(num(v.headCircumference)),
+    headCircumference: headCircumferenceToSave(v.headCircumference, hcMode),
     suggestions: {
       items,
       recheckMonths: items.includes("recheck") ? v.recheckMonths : undefined,
@@ -149,7 +93,13 @@ export function MeasurementFormDialog({ open, onOpenChange, infant, measurementI
   const createMutation = useCreateMeasurement();
   const updateMutation = useUpdateMeasurement();
 
-  const schema = useMemo(() => buildSchema(infant.birthDate), [infant.birthDate]);
+  // 设置读取完成前不允许保存（否则无法确定头围是否必填）
+  const hcMode = headCircumferenceMode(
+    config?.headCircumferenceEnabled === true,
+    isEdit,
+    measurement?.headCircumference
+  );
+  const schema = useMemo(() => buildSchema(infant.birthDate, hcMode), [infant.birthDate, hcMode]);
 
   const {
     register,
@@ -181,7 +131,7 @@ export function MeasurementFormDialog({ open, onOpenChange, infant, measurementI
         length: fixed1(measurement.length),
         diagonalA: fixed1(measurement.diagonalA),
         diagonalB: fixed1(measurement.diagonalB),
-        headCircumference: fixed1(measurement.headCircumference),
+        headCircumference: measurement.headCircumference === null ? "" : fixed1(measurement.headCircumference),
         suggestionItems: measurement.suggestions.items,
         recheckMonths: measurement.suggestions.recheckMonths,
         suggestionOther: measurement.suggestions.otherText ?? "",
@@ -214,10 +164,11 @@ export function MeasurementFormDialog({ open, onOpenChange, infant, measurementI
   }, [values, infant]);
 
   const onSubmit = async (v: FormValues) => {
+    if (!config) return;
     setIsSubmitting(true);
     setError(null);
     try {
-      const data = toFormData(v);
+      const data = toFormData(v, hcMode);
       if (isEdit) {
         await updateMutation.mutateAsync({ id: measurementId, infant, data });
       } else {
@@ -345,23 +296,29 @@ export function MeasurementFormDialog({ open, onOpenChange, infant, measurementI
                 {mmField("diagonalA", "左眉右枕径D1", "例如: 157.0")}
                 {mmField("diagonalB", "右眉左枕径D2", "例如: 149.9")}
 
-                <div>
-                  <label className="text-sm text-slate-600 mb-1 block">头围</label>
-                  <div className="relative">
-                    <Input
-                      type="number"
-                      step="0.1"
-                      inputMode="decimal"
-                      {...register("headCircumference", { onBlur: formatOnBlur("headCircumference") })}
-                      placeholder="例如: 420.0"
-                      className={`pr-10 ${errors.headCircumference ? "border-red-500" : ""}`}
-                    />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">mm</span>
+                {!config && <p className="text-xs text-slate-400 self-center">正在读取设置…</p>}
+                {config && hcMode !== "hidden" && (
+                  <div>
+                    <label className="text-sm text-slate-600 mb-1 block">
+                      头围
+                      {hcMode === "optional" && <span className="text-slate-400">（原记录未测，可补录）</span>}
+                    </label>
+                    <div className="relative">
+                      <Input
+                        type="number"
+                        step="0.1"
+                        inputMode="decimal"
+                        {...register("headCircumference", { onBlur: formatOnBlur("headCircumference") })}
+                        placeholder="例如: 420.0"
+                        className={`pr-10 ${errors.headCircumference ? "border-red-500" : ""}`}
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">mm</span>
+                    </div>
+                    {errors.headCircumference && (
+                      <p className="text-xs text-red-500 mt-1">{errors.headCircumference.message}</p>
+                    )}
                   </div>
-                  {errors.headCircumference && (
-                    <p className="text-xs text-red-500 mt-1">{errors.headCircumference.message}</p>
-                  )}
-                </div>
+                )}
               </div>
             </div>
 
@@ -471,7 +428,7 @@ export function MeasurementFormDialog({ open, onOpenChange, infant, measurementI
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               取消
             </Button>
-            <Button type="submit" disabled={isSubmitting || (isEdit && !measurement)}>
+            <Button type="submit" disabled={isSubmitting || !config || (isEdit && !measurement)}>
               {isSubmitting ? "保存中..." : isEdit ? "保存修改" : "保存"}
             </Button>
           </div>

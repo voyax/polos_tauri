@@ -153,6 +153,50 @@ describe("buildExportSheets", () => {
     expect(row.矫正月龄).toBe("4月22天");
   });
 
+  const HC_COLUMNS = ["头围(mm)", "头围百分位", "头围评价"];
+
+  it("头围测量开启：未测的记录头围相关单元格留空", () => {
+    const [, sheet] = buildExportSheets(
+      [infant()],
+      [measurement(), measurement({ id: 2, measureDate: "2025-05-09", headCircumference: null })]
+    );
+    const headers = sheet.columns.map((c) => c.header);
+    expect(headers).toEqual(expect.arrayContaining(HC_COLUMNS));
+    const measured = Object.fromEntries(headers.map((h, i) => [h, sheet.rows[0][i]]));
+    expect(measured).toMatchObject({ "头围(mm)": 420, 头围百分位: "P25～P75", 头围评价: "中" });
+    const unmeasured = Object.fromEntries(headers.map((h, i) => [h, sheet.rows[1][i]]));
+    expect(unmeasured["头围(mm)"]).toBeNull();
+    expect(unmeasured.头围百分位).toBe("");
+    expect(unmeasured.头围评价).toBe("");
+    // 其他列不受影响
+    expect(unmeasured).toMatchObject({ "颅骨指数CR(%)": 81.8, CR评估: "轻度长头" });
+
+    // 生成的表格里没有 NaN / 0 之类的占位值
+    const xml = strFromU8(unzipSync(buildXlsx([sheet]))["xl/worksheets/sheet1.xml"]);
+    expect(xml).not.toContain("NaN");
+    const hcCell = `${columnName(headers.indexOf("头围(mm)"))}3`;
+    expect(xml).not.toContain(`r="${hcCell}"`);
+  });
+
+  it("头围测量关闭：不导出头围相关列，其余列与行对齐", () => {
+    const data: [Infant[], Measurement[]] = [
+      [infant()],
+      [measurement(), measurement({ id: 2, measureDate: "2025-05-09", headCircumference: null, remark: "复查" })],
+    ];
+    const [, on] = buildExportSheets(...data);
+    const [infants, off] = buildExportSheets(...data, { headCircumference: false });
+    const headers = off.columns.map((c) => c.header);
+    for (const h of HC_COLUMNS) expect(headers).not.toContain(h);
+    expect(headers).toEqual(on.columns.map((c) => c.header).filter((h) => !HC_COLUMNS.includes(h)));
+    for (const row of off.rows) expect(row).toHaveLength(headers.length);
+    const row = Object.fromEntries(headers.map((h, i) => [h, off.rows[1][i]]));
+    expect(row).toMatchObject({ 测量日期: "2025-05-09", "斜头指数CVAI(%)": 4.5, CVAI评估: "轻度斜头", 备注: "复查" });
+    // 已测的头围数值也不出现在表格中
+    expect(off.rows[0]).not.toContain(420);
+    // 婴儿档案表不受开关影响
+    expect(infants.rows[0]).toContain(2);
+  });
+
   it("default file name", () => {
     expect(defaultExportFileName(new Date(2025, 11, 9))).toBe("头型测量数据_20251209.xlsx");
   });

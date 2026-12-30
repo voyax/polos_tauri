@@ -254,6 +254,8 @@ export function getPercentileBand(
   ageMonths: number,
   gender: HCGender
 ): PercentileBand | null {
+  // 未测（空值）不参与评价，避免被当成 0 归入「下」
+  if (!Number.isFinite(hc) || hc <= 0) return null;
   const p = getPercentilesAt(gender, ageMonths);
   if (!p) return null;
 
