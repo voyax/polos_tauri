@@ -2838,6 +2838,7 @@ dependencies = [
 name = "polos_tauri"
 version = "0.1.0"
 dependencies = [
+ "rfd",
  "serde",
  "serde_json",
  "tauri",

@@ -128,7 +128,12 @@ fn print_webview(webview: tauri::Webview) -> Result<(), String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    // 启动阶段的 panic（例如窗口创建失败）同样要让用户看到
+    std::panic::set_hook(Box::new(|info| {
+        report_error("程序遇到错误，可能无法继续运行。", &info.to_string());
+    }));
+
+    let result = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
@@ -138,6 +143,46 @@ pub fn run() {
                 .build(),
         )
         .invoke_handler(tauri::generate_handler![print_webview])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .run(tauri::generate_context!());
+
+    if let Err(error) = result {
+        report_error("程序启动失败。", &error.to_string());
+        std::process::exit(1);
+    }
+}
+
+/// 启动失败（或运行中 panic）时把原因告诉用户。发布版在 Windows 上没有控制台，
+/// 不提示的话用户只会看到「双击没反应」。
+fn report_error(heading: &str, detail: &str) {
+    let hint = if detail.contains("WebView2") || detail.to_lowercase().contains("webview") {
+        "可能原因：这台电脑没有安装 Microsoft Edge WebView2 运行时。"
+    } else if detail.to_lowercase().contains("migrat") || detail.to_lowercase().contains("sql") {
+        "可能原因：数据库升级失败。请不要删除数据，把这段信息发给技术支持。"
+    } else {
+        "请把这段信息发给技术支持。"
+    };
+    let message = format!("{heading}\n\n{hint}\n\n错误信息：\n{detail}");
+
+    // 同时写到日志文件，方便事后取证
+    let log_path = std::env::var_os("APPDATA")
+        .map(std::path::PathBuf::from)
+        .map(|dir| dir.join("com.polos.desktop").join("startup-error.log"));
+    if let Some(path) = &log_path {
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let _ = std::fs::write(path, &message);
+    }
+
+    #[cfg(windows)]
+    {
+        rfd::MessageDialog::new()
+            .set_level(rfd::MessageLevel::Error)
+            .set_title("婴儿头型测量系统")
+            .set_description(&message)
+            .set_buttons(rfd::MessageButtons::Ok)
+            .show();
+    }
+    #[cfg(not(windows))]
+    eprintln!("{message}");
 }
